@@ -5,6 +5,8 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-11-28
+
 ### Added
 - Los ítems de líquido de las cajas son un tubo de ensayo (angosto, de fondo redondo y boca abierta) en lugar de un frasco, y la llave inglesa de la reparación lleva un contorno claro que la distingue del fondo oscuro (#358).
 - Las cajas suenan: cada golpe o choque fuerte que le quita resistencia suena seco como madera, y al romperse suena más fuerte y grave. Provisoriamente usan los sonidos de bloque con tono más grave (#358).
