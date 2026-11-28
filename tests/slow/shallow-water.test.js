@@ -1,11 +1,14 @@
 /** Campo de alturas ShallowWater (#70, docs/design/14-agua.md §14.3 y criterios W1-W10 de §14.16), Node puro. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ShallowWater, WATER_FIELD } from "../../js/water.js";
-import { LEVEL } from "../../js/level.js";
-import { SIGMA_W, MATERIALS } from "../../js/materials.js";
-import { fieldColor, drawWater } from "../../js/render.js";
-import { relativeError as rel } from "../../js/debug.js";
+import { ShallowWater, WATER_FIELD } from "../../src/water/water.js";
+import { LEVEL } from "../../src/level/level.js";
+import { SIGMA_W, MATERIALS } from "../../src/fluids/materials.js";
+import { fieldColor } from "../../src/render/waterView.js";
+import { WaterView } from "../../src/render/waterView.js";
+import { encodeWater } from "../../src/render/waterFilter.js";
+import { installFakePixi } from "../helpers/fake-pixi.js";
+import { relativeError as rel } from "../../src/core/debug.js";
 
 const G = 10;
 const DT = 1 / 60;
@@ -513,42 +516,24 @@ test("Q5 fieldColor: con w = 0 es exactamente draw.color, crece monótona hacia 
     report(t, "Q5 fieldColor", ws.map((w, k) => `w ${100 * w} %: [${colors[k]}]`).join("; "), "w = 0 → draw.color; monótono hacia el tinte", "igualdad exacta");
 });
 
-test("drawWater: relleno plano sin ácido y degradado con una parada cada colorStep celdas y en las dos caras en el tramo con ácido", () => {
-    const water = make(LEVEL, WATER_FIELD, "drawWater");
-    const fills = [];
-    const gradients = [];
-    const ctx = {
-        fillStyle: null,
-        beginPath() {},
-        moveTo() {},
-        lineTo() {},
-        closePath() {},
-        stroke() {},
-        fill() {
-            fills.push(this.fillStyle);
-        },
-        createLinearGradient(x0, y0, x1, y1) {
-            const g = { x0, x1, stops: [], addColorStop: (o, color) => g.stops.push([o, color]) };
-            gradients.push(g);
-            return g;
-        },
-    };
-    drawWater(ctx, water, 20);
-    assert.equal(gradients.length, 0);
-    assert.equal(fills[0], `rgb(${WATER_FIELD.draw.color.join(", ")})`);
-    fills.length = 0;
+test("WaterView: relleno de código plano sin ácido y un trapecio con el código de ácido en los tramos entre centros con ácido, sin crear degradados", () => {
+    const PIXI = installFakePixi();
+    const water = make(LEVEL, WATER_FIELD, "WaterView");
+    const view = new WaterView({ parent: new PIXI.Container(), pixelsPerMeter: 32, look: { refraction: 0.06, fresnel: 0.8 }, draw: WATER_FIELD.draw, water });
+    view.draw(water);
+    const sections = view.graphics.fills.length;
+    assert.ok(sections > 0, "hay agua");
+    assert.ok(view.graphics.fills.every((fill) => fill.color === encodeWater(0)), "sin ácido, todo con el código plano");
     const i = Math.round((24 - water.x0) / water.dx);
     setAcid(water, i, 0.04);
-    drawWater(ctx, water, 20);
-    assert.equal(gradients.length, 1);
-    assert.strictEqual(fills[0], gradients[0]);
-    const wet = [];
-    for (let c = 0; c < water.N; c++) if (water.h[c] > water.config.hDry) wet.push(c);
-    const cells = wet.filter((c) => c >= Math.round((18 - water.x0) / water.dx) && c < Math.round((38 - water.x0) / water.dx)).length;
-    assert.equal(gradients[0].stops.length, 2 + Math.ceil(cells / WATER_FIELD.draw.colorStep));
-    assert.equal(gradients[0].stops[0][0], 0);
-    assert.equal(gradients[0].stops.at(-1)[0], 1);
-    for (let k = 1; k < gradients[0].stops.length; k++) assert.ok(gradients[0].stops[k][0] >= gradients[0].stops[k - 1][0]);
+    const gradientsBefore = PIXI.FillGradient.constructed;
+    view.draw(water);
+    const acidFills = view.graphics.fills.filter((fill) => fill.color !== encodeWater(0));
+    assert.ok(acidFills.length >= 1 && acidFills.length <= 2, `trapecios con ácido: ${acidFills.length}`);
+    assert.equal(view.graphics.fills.length, sections + acidFills.length);
+    for (const fill of acidFills) assert.ok((fill.color >> 16) > 0 && (fill.color & 0xffff) === 0, "el ácido va solo en el canal rojo");
+    view.draw(water);
+    assert.equal(PIXI.FillGradient.constructed, gradientsBefore, "no se crean degradados");
 });
 test("C1 (#111) consolidate: película fina en varias celdas sobre lecho plano deja las mojadas en ≥ hMin o aisladas y conserva h, q, E, M y A (1e-12)", (t) => {
     const water = make(tank(20), WATER_FIELD, "C1");

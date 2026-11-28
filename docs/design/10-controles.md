@@ -32,7 +32,7 @@ El remapeo base está hecho ✅; el gancho 🔨 no tiene efecto en el juego toda
 
 ## 10.2 Intenciones de `Input`
 
-`Input` (`js/Input.js`) sigue siendo el único que lee dispositivos (patrón "intención, no dispositivo"). Estado por jugador en cada `poll()`:
+`Input` (`src/input/Input.js`) sigue siendo el único que lee dispositivos (patrón "intención, no dispositivo"). Estado por jugador en cada `poll()`:
 
 | Campo | Tipo | Cuándo es verdadero o qué trae |
 |---|---|---|
@@ -66,7 +66,7 @@ El remapeo base está hecho ✅; el gancho 🔨 no tiene efecto en el juego toda
 - ✅ #104: `block` es un O entre LT y la tecla; soltar la tecla no corta el bloqueo si LT sigue apretado. `roll` y `kick` se derivan después de combinar todas las fuentes, como `drop`: LT del gamepad + W del teclado también rueda.
 - ✅ #104: el flanco de `roll` se guarda hasta el próximo paso fijo con el mismo mecanismo que `jump` y `drop` (`jumpPending`), porque es movimiento ([03 §3.7.7](03-robots.md#377-ubicación-en-los-patrones)).
 
-**Conflictos revisados (#104):** LT (`buttons[6]`) no tenía uso. `ShiftLeft` y `ShiftRight` no tienen otro uso en esta tabla ni en `KEYBOARD_LAYOUT` (`js/Input.js`). S + F no choca con `drop` (S + W); Shift + W es `roll` y gana sobre `jump`. Y queda reservado para el modo ragdoll (M5). **Bloqueo en Shift:** el bloqueo de teclado es Shift, izquierdo o derecho (`KEYBOARD_LAYOUT` y `js/menu.js`).
+**Conflictos revisados (#104):** LT (`buttons[6]`) no tenía uso. `ShiftLeft` y `ShiftRight` no tienen otro uso en esta tabla ni en `KEYBOARD_LAYOUT` (`src/input/Input.js`). S + F no choca con `drop` (S + W); Shift + W es `roll` y gana sobre `jump`. Y queda reservado para el modo ragdoll (M5). **Bloqueo en Shift:** el bloqueo de teclado es Shift, izquierdo o derecho (`KEYBOARD_LAYOUT` y `src/ui/menu.js`).
 
 ## 10.3 Disparo mantenido ✅ #13
 
@@ -74,7 +74,7 @@ El remapeo base está hecho ✅; el gancho 🔨 no tiene efecto en el juego toda
 
 | Campo | Tipo | Quién lo usa |
 |---|---|---|
-| `fire` | **Mantenido**: verdadero en cada `poll()` mientras alguna fuente lo tenga apretado | Emisor de chorros (`js/weapons.js`) |
+| `fire` | **Mantenido**: verdadero en cada `poll()` mientras alguna fuente lo tenga apretado | Emisor de chorros (`src/combat/weapons.js`) |
 | `action` | **Flanco**: verdadero solo en el `poll()` en que se apretó | `Match` (revancha). No dispara |
 
 - **Fuentes de `fire`:** con el remapeo, solo `buttons[7]` (RT) del gamepad, porque A pasa a ser salto. También la tecla de disparo en `held` y, solo para el J1, el botón izquierdo del mouse (`mousedown` → verdadero, `mouseup` → falso; `blur` lo limpia).
@@ -95,6 +95,6 @@ La pausa es un menú que abre cualquier jugador con Start (cualquier gamepad rea
 - **Filas:** Estadísticas (sí/no), Fluidos (metaball/puntos/ambos) y las capas Velocidades, Fuerzas, Columnas y Bots (sí/no cada una). Al empezar está todo apagado y los fluidos en metaball.
 - **Navegación:** con los controles del menú (`MENU_CONTROLS`): arriba/abajo elige la fila, izquierda/derecha o confirmar cambia el valor, y atrás o el mismo botón cierran.
 - **Pausa:** con el menú abierto la simulación no avanza ni lee el input de los jugadores, pero se sigue dibujando. Al cerrar, las opciones quedan activas. Las estadísticas se ven solo con el menú abierto.
-- **Puntos:** cada partícula es un círculo de su radio físico, del color de su material y sin el filtro `#goo`. Las capas de vectores van con trazo de 1 px y alfa 0,5.
+- **Puntos:** cada partícula es un círculo de su radio físico, del color de su material y sin el filtro de umbral. Las capas de vectores van con trazo de 1 px y alfa 0,5.
 
 Lo lee `debug.js` desde la raíz de composición; no es una intención de juego ([14.12](14-agua.md#1412-herramientas-de-debug)).

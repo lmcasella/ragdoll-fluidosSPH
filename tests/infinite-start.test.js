@@ -4,10 +4,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadGame } from "./helpers/game.js";
-import { WEAPONS, FLUID } from "../js/weapons.js";
-import { HUD } from "../js/hud.js";
-import { CLIMB, StagePrizes } from "../js/climb.js";
+import { loadGame, removeCrates } from "./helpers/game.js";
+import { WEAPONS, FLUID } from "../src/combat/weapons.js";
+import { HUD } from "../src/ui/hud.js";
+import { CLIMB, StagePrizes } from "../src/level/climb.js";
 
 const FIRE = 7;
 const AIM_RIGHT = [0, 0, 1, 0];
@@ -60,7 +60,7 @@ test("Infinito: J1 arranca sin arma ni tanques, el gatillo no crea partículas y
     game.setPad(0, { buttons: [FIRE], axes: AIM_RIGHT });
     game.frames(90);
     assert.equal(game.state.particleSystem.GetParticleCount(), 0);
-    assert.equal(game.laserMoves, 0, "ninguna mira láser");
+    assert.equal(game.laserStrokes, 0, "ninguna mira láser");
     const panel = game.state.hud.panels[0];
     assert.equal(panel.num.textContent, "100");
     assert.ok(panel.row2.classes.has("none"), "sin arma: el puño y sin tanque");
@@ -70,6 +70,7 @@ test("Infinito: J1 arranca sin arma ni tanques, el gatillo no crea partículas y
 
 test("Infinito: tocar un punto de aparición da esa arma (agua, en la etapa 1) equipada con el tanque lleno y vuelve la mira", async () => {
     const game = await infinite();
+    removeCrates(game);
     const point = game.state.pickups.points.find((p) => p.weapon === FLUID.WATER);
     assert.ok(point, "hay un punto de agua en la etapa 1");
     place(game, 0, point.x, point.y + game.state.pickups.offsetY);
@@ -81,7 +82,7 @@ test("Infinito: tocar un punto de aparición da esa arma (agua, en la etapa 1) e
     game.setPad(0, { buttons: [FIRE], axes: AIM_RIGHT });
     game.frames(20);
     assert.ok(game.state.particleSystem.GetParticleCount() > 0, "con arma el gatillo dispara");
-    assert.ok(game.laserMoves > 0, "con arma se dibuja la mira");
+    assert.ok(game.laserStrokes > 0, "con arma se dibuja la mira");
 });
 
 test("Clásico: sigue arrancando con agua y el tanque lleno", async () => {

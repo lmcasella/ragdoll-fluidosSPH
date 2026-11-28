@@ -1,6 +1,6 @@
 # 7. Fluidos / SPH (LiquidFun)
 
-> **🔨 #62: se reemplaza por partes.** Esta sección describe lo que está hoy en `main`. El rediseño está en [14-agua](14-agua.md): el agua del nivel pasa a ser un campo de alturas (Saint-Venant 1D) y los disparos pasan a ser agua pura con radio 0,12 m, en un solo sistema líquido con identidad estable por slot. También se reemplazan el puente de §7.6 (#39), el parche del hueco de §7.4 (#45) y el agua del nivel y los presets de §7.5. Cada subsección se marca como reemplazada cuando se mergea su sub-issue. **✅ #71 (0.15.0):** ya no existe el agua del nivel en partículas (pileta e inundación son el campo de alturas), ni el puente de §7.6 (lo reemplaza `js/immersion.js`, [14.4](14-agua.md#144-absorción-e-inmersión--71)), ni el dibujo del agua del nivel de §7.4; lo que sigue vigente de §7.4 es el acercamiento del dibujo de las gotas de disparo a los cuerpos. Las partes de §7.2 a §7.6 sobre el agua del nivel quedan como historia.
+> **🔨 #62: se reemplaza por partes.** Esta sección describe lo que está hoy en `main`. El rediseño está en [14-agua](14-agua.md): el agua del nivel pasa a ser un campo de alturas (Saint-Venant 1D) y los disparos pasan a ser agua pura con radio 0,12 m, en un solo sistema líquido con identidad estable por slot. También se reemplazan el puente de §7.6 (#39), el parche del hueco de §7.4 (#45) y el agua del nivel y los presets de §7.5. Cada subsección se marca como reemplazada cuando se mergea su sub-issue. **✅ #71 (0.15.0):** ya no existe el agua del nivel en partículas (pileta e inundación son el campo de alturas), ni el puente de §7.6 (lo reemplaza `src/water/immersion.js`, [14.4](14-agua.md#144-absorción-e-inmersión--71)), ni el dibujo del agua del nivel de §7.4; lo que sigue vigente de §7.4 es el acercamiento del dibujo de las gotas de disparo a los cuerpos. Las partes de §7.2 a §7.6 sobre el agua del nivel quedan como historia.
 
 ## 7.1 Modelo
 
@@ -62,28 +62,30 @@ Las fuerzas de cada sistema (damping, presión, viscosidad, tensión superficial
 ## 7.4 Render
 
 - **Hoy** ✅:
-  - cada partícula es un círculo de color sólido en un canvas 2D;
-  - cada partícula es un sprite de campo (perfil (1 − (d/R)²)², R = 2,2 radios) y un filtro SVG "goo" con solo el umbral de alfa (0,5) funde las gotas vecinas (#213);
-  - cada material tiene su propia capa (canvas DOM con el filtro), así que materiales distintos no se funden entre sí.
+  - cada partícula es una partícula de PIXI (`ParticleContainer`) con la textura de campo de su material (perfil (1 − (d/R)²)², R = 2,2 radios), generada una sola vez y teñida con el color de la partícula; cada frame solo cambian su posición, escala, giro y tinte (#213, #310);
+  - un filtro de umbral propio (`PIXI.Filter`) con solo el umbral de alfa (0,5) funde las gotas vecinas de los líquidos; el vapor va sin umbral y se ve difuso, como una nube;
+  - cada material tiene su propia capa (un contenedor de la escena con el filtro), así que materiales distintos no se funden entre sí;
+  - una gota en movimiento se estira a lo largo de su velocidad, para que el chorro se vea como un hilo continuo y no como una fila de bolitas (tabla `DROP_STRETCH`); vale igual para disparos y lluvia;
+  - las capas de fluido van encima de los robots y debajo del agua del nivel, que las refracta y oscurece con la profundidad como al resto de lo que tiene detrás, y debajo de la capa superpuesta (recogibles, mira, golpes, rueda de armas y debug del mundo); todo en el único canvas de la escena.
 
-  El resultado son **manchas planas**, sin brillo ni volumen, y no escala a miles de partículas.
-- **Diseño** 🔨 #26 (revisado con #62): **Canvas2D, sin WebGL propio**, y solo para las partículas (disparos, lluvia en vuelo, vapor, fuego). El agua del nivel es un polígono del campo de alturas ([14.3](14-agua.md#render)).
-  - Se mantiene el filtro goo (desenfoque más umbral de transparencia) sobre un canvas de partículas, que es lo que funde las gotas.
-  - Mejoras sobre lo de hoy: un color por material y por temperatura (lo escribe la térmica), brillo propio en lava y fuego con un segundo canvas aditivo (`globalCompositeOperation = "lighter"`), y borde más claro por un segundo pase con el umbral corrido.
+  El resultado son **manchas planas**, sin brillo ni volumen. El costo del dibujo con miles de partículas todavía no está medido ([9.2](09-arquitectura.md#92-rendimiento-medido)).
+- **Diseño** 🔨 #26 (revisado con #62): **PIXI v8 con sus filtros y filtros propios como `PIXI.Filter`, sin contexto WebGL propio**, y solo para las partículas (disparos, lluvia en vuelo, vapor, fuego). El agua del nivel es un polígono del campo de alturas ([14.3](14-agua.md#render)).
+  - Las gotas se funden por la suma de los campos de sus partículas más el umbral de transparencia sobre cada capa (desde #310 ya no hay desenfoque: el campo de cada partícula lo reemplaza).
+  - Mejoras sobre lo de hoy: un color por material y por temperatura (lo escribe la térmica), brillo propio en lava y fuego con una capa de mezcla aditiva dentro de la misma escena (nada de un segundo canvas), y borde más claro por un segundo pase con el umbral corrido.
   - Presupuesto: ≤ 2 ms con GPU hasta ~4.000 círculos (relevamiento `F` de #62; el costo escala con la cantidad de círculos, no con el goo).
   - Se descartó el metaball en shader (`metaball.frag.glsl`): exige WebGL propio, que el usuario descartó para el examen.
-- **Lluvia en vuelo** ✅ #44: una gota con la marca de lluvia (−1) y rapidez ≥ `streakSpeed` se dibuja como un **trazo fino** y no como círculo.
-  - **Forma:** una línea desde la posición de la gota hacia atrás, opuesta a su velocidad. Largo = `min(rapidez · streakScale, streakLength)`; ancho `streakWidth`. La decisión es `rainStroke(vx, vy, draw)` en `js/render.js`, función pura y testeada (`tests/rain-streak.test.js`).
-  - **Datos** en `LEVEL.pool.draw`: `streakSpeed` 6 m/s, `streakScale` 0,05 s, `streakLength` 0,7 m, `streakWidth` 0,05 m. Las gotas más lentas y toda la pileta siguen como círculos y se funden con el agua.
-  - **Canvas aparte** (`streakCanvas`, sin filtro goo): el desenfoque y el umbral del goo borran una línea de 0,05 m. Va encima del canvas de fluidos.
-  - **Memoria nativa:** lee velocidades y marcas de `HEAPF32` y `HEAP32`; no crea nada nativo por frame.
-  - **Costo** (Chromium headless, 1280x720, inundación con `maxRate` 1.500, unas 660 partículas): dibujar el agua del nivel pasa de 0,61 ms (media, p95 0,9) a 0,57 ms (p95 0,8) por frame; no hay diferencia medible.
-  - Para #26: las gotas en vuelo quedan fuera del campo metaball y se siguen dibujando como estos trazos.
+- **Aspecto por material** 🔨 #350, con filtros de PIXI sobre las mismas capas:
+  - **Agua** (la del nivel y las gotas): deja ver lo que tiene detrás, deformado por ondas que se mueven con el tiempo. Mirada de frente es transparente; en la superficie y en el borde de las gotas brilla más y se vuelve casi opaca (efecto fresnel), con una línea de reflejo en la superficie. Cuanto más profunda, más oscura y menos se ve el fondo. Refleja la luz de la lava cercana ([13.3](13-arte.md#133-luz)).
+  - **Lava:** brilla con luz propia. Es lisa, sin textura: el interior es más claro que el borde, con un degradé suave; alrededor tiene un halo naranja que se suma a lo que hay detrás. El color sigue la temperatura que escribe la térmica, así que la lava que se enfría deja de brillar.
+  - **Ácido:** como el agua, sin refracción, con un brillo verde tenue en el borde.
+  - **Miel y el resto:** volumen con un borde más claro y un reflejo arriba, sin brillo propio.
+  - El halo y el borde salen del campo de las partículas, no de un desenfoque. El costo no baja los fps de forma medible.
+- **Lluvia en vuelo** (#44, **retirado**): los trazos finos de la lluvia, con su canvas aparte, ya no existen. Desde #101 el dibujo de una partícula depende solo de su material, no de su velocidad ni de si es lluvia o disparo ([14.16, I3](14-agua.md#i3-volumen-dibujado-igual-al-físico)), y desde #310 la lluvia es una gota más de la capa del agua, estirada a lo largo de su velocidad como cualquier gota en movimiento (ver "Hoy").
 - **Hueco agua-cuerpo** ✅ #45:
   - **Medición** (LiquidFun real, paso fijo del juego, agua en reposo contra piso, pared y una caja dinámica; tests/water-gap.test.js): el centro de las partículas de la primera fila queda a **0,46 m** de la superficie de cualquier cuerpo (1,85 radios físicos de 0,25 m), igual contra el piso estático que contra una pieza dinámica del robot. Con el círculo dibujado de 0,28 m el borde queda a **0,18 m** del cuerpo.
   - **Causa**: es física del motor, no del dibujo ni de las fixtures (el robot se dibuja con sus fixtures reales). El contacto partícula-cuerpo de LiquidFun empuja hasta una distancia de ~0,9 diámetros. Se probaron pressureStrength (0,001 a 0,5), staticPressure*, damping, viscous, density, ejection, repulsive, strictContactCheck y gravityScale: la distancia queda entre 0,37 y 0,50 m (solo baja a 0,29-0,32 m con pressureStrength 0,001, que vuelve el agua compresible y rompe el banco de #40). No hay un parámetro que la acerque sin cambiar el radio.
   - **Filtro goo**: el umbral al 50 % no mueve los bordes rectos (el 50 % del desenfoque cae sobre el borde del círculo); solo redondea esquinas y erosiona gotas sueltas. No agranda ni achica el hueco medido.
-  - **Solución (render)**: agrandar el dibujo hasta cerrar 0,18 m dejaría partículas de ~0,46 m de radio, así que no se hizo. skinPosition (js/render.js) dibuja las partículas a menos de snapReach de una superficie (cajas y círculos de las piezas de los robots y sólidos del nivel, collectSurfaces) acercadas por la normal hasta que su borde se mete 0,02 m bajo el cuerpo; el efecto se apaga linealmente entre snapFullReach y snapReach. La física no cambia. Datos en LEVEL.pool.draw (radius 0,28, snapReach 0,9, snapFullReach 0,6 m) para que #26 los reutilice: el metaball puede leer el mismo radio y aplicar el mismo acercamiento a sus kernels. Con el segundo círculo, el hueco de la primera fila queda en -0,02 m (toca el cuerpo) contra +0,18 m antes. **Costo** (Chromium headless, 4.400 partículas en la pileta, dos robots adentro, canvas 1280x720): dibujar el agua pasa de 2,97 a 3,65 ms por frame, unos 0,7 ms de más incluyendo la grilla; sin la grilla eran 1,5 ms.
+  - **Solución (render)**: agrandar el dibujo hasta cerrar 0,18 m dejaría partículas de ~0,46 m de radio, así que no se hizo. skinPosition (src/render/fluidSurfaces.js) dibuja las partículas a menos de snapReach de una superficie (cajas y círculos de las piezas de los robots y sólidos del nivel, collectSurfaces) acercadas por la normal hasta que su borde se mete 0,02 m bajo el cuerpo; el efecto se apaga linealmente entre snapFullReach y snapReach. La física no cambia. Datos en LEVEL.pool.draw (radius 0,28, snapReach 0,9, snapFullReach 0,6 m) para que #26 los reutilice: el metaball puede leer el mismo radio y aplicar el mismo acercamiento a sus kernels. Con el segundo círculo, el hueco de la primera fila queda en -0,02 m (toca el cuerpo) contra +0,18 m antes. **Costo** (Chromium headless, 4.400 partículas en la pileta, dos robots adentro, canvas 1280x720): dibujar el agua pasa de 2,97 a 3,65 ms por frame, unos 0,7 ms de más incluyendo la grilla; sin la grilla eran 1,5 ms.
   - **Límite**: entre piezas finas o cóncavas (por ejemplo entre las patas y el torso, bolsillos de menos de ~1 m) las partículas no entran, y ese vacío sigue visible; cerrarlo requiere el metaball de #26 o una máscara de agua.
   - **Disparos** (r 0,1 m, dibujados a 0,14 m): sin hueco. Su presión baja (0,005) los deja comprimidos contra el cuerpo, con el centro a 0,006-0,1 m de la superficie, dentro de lo que cubre el dibujo.
 
@@ -101,11 +103,11 @@ El build no exporta los nombres de las flags (`b2_tensileParticle`, etc.). Sus v
 
 ### Dónde viven
 
-- **Módulo nuevo `js/particles.js`** (hoja, sin imports). Es el único que conoce `b2ParticleSystemDef`.
+- **Módulo nuevo `src/fluids/particles.js`** (hoja, sin imports). Es el único que conoce `b2ParticleSystemDef`.
   - `PARTICLE`: las flags (`WATER`, `VISCOUS`, `TENSILE`, `STATIC_PRESSURE`, `CONTACT_LISTENER`).
   - `createParticleSystem(world, params)`: crea el def, llama a `def["set_" + clave](valor)` por cada clave de `params` que no sea `undefined`, crea el sistema y libera el def con `Box2D.destroy`. Si una clave no tiene setter, **lanza un error**: así un error de tipeo en los datos no queda en silencio.
-- **Disparos:** `SHOT_SYSTEM` en `js/weapons.js`, junto a `WEAPONS`. `index.html` reemplaza su `b2ParticleSystemDef` a mano por `createParticleSystem(world, SHOT_SYSTEM)`. Las constantes de `weapons.js` que repiten el radio (`PARTICLE_RADIUS`, y `MUZZLE_OFFSET` = radio + 0,05) se derivan de `SHOT_SYSTEM.radius`. Las flags de cada arma siguen en `WEAPONS[].flags`, ahora con las constantes de `PARTICLE`.
-- **Agua del nivel:** `LEVEL.pool.flags` (las flags de toda partícula del agua del nivel) y `LEVEL.pool.physics` (fuerzas del sistema) en `js/level.js`. `fillPool` llama a `createParticleSystem(world, { radius: pool.radius, maxCount: flood?.maxParticles, ...pool.physics })`. `fillPoolWater` aplica `pool.flags` al grupo, y `Flood` los aplica a su `b2ParticleDef` en el constructor. Así la pileta, la lluvia y el reinicio usan las mismas flags.
+- **Disparos:** `SHOT_SYSTEM` en `src/combat/weapons.js`, junto a `WEAPONS`. `index.js` reemplaza su `b2ParticleSystemDef` a mano por `createParticleSystem(world, SHOT_SYSTEM)`. Las constantes de `weapons.js` que repiten el radio (`PARTICLE_RADIUS`, y `MUZZLE_OFFSET` = radio + 0,05) se derivan de `SHOT_SYSTEM.radius`. Las flags de cada arma siguen en `WEAPONS[].flags`, ahora con las constantes de `PARTICLE`.
+- **Agua del nivel:** `LEVEL.pool.flags` (las flags de toda partícula del agua del nivel) y `LEVEL.pool.physics` (fuerzas del sistema) en `src/level/level.js`. `fillPool` llama a `createParticleSystem(world, { radius: pool.radius, maxCount: flood?.maxParticles, ...pool.physics })`. `fillPoolWater` aplica `pool.flags` al grupo, y `Flood` los aplica a su `b2ParticleDef` en el constructor. Así la pileta, la lluvia y el reinicio usan las mismas flags.
 - **Dependencias:** `weapons.js` → `particles.js`, `level.js` → `particles.js`. `flood.js` ya importa `level.js`. No hay ciclos: `particles.js` no importa nada.
 
 ### Valores iniciales
@@ -304,11 +306,11 @@ Se descartó el **arrastre cuadrático**: con pasos de 1/60 s y velocidades de e
 - `immersion.submerged`: `Int32Array` de índices de disparos sumergidos, con capacidad `GetMaxParticleCount()` del sistema de disparos (1.500).
 - `immersion.kinds`: `Uint8Array` paralelo, con el id de `FLUID`.
 - `immersion.count`: cuántos son válidos.
-- Valen desde `immersion.step` hasta el próximo `stepWorld` (el motor compacta los índices al borrar). El tipo sale del color de la partícula con `fluidFromColor`, que pasa a `js/weapons.js` y se deriva de los colores de `WEAPONS`. Así el puente no depende de `DamageSystem`.
+- Valen desde `immersion.step` hasta el próximo `stepWorld` (el motor compacta los índices al borrar). El tipo sale del color de la partícula con `fluidFromColor`, que pasa a `src/combat/weapons.js` y se deriva de los colores de `WEAPONS`. Así el puente no depende de `DamageSystem`.
 
 ### Módulo
 
-`js/immersion.js` (nuevo), clase `Immersion`. Ver [09-arquitectura](09-arquitectura.md#91-módulos).
+`src/water/immersion.js` (nuevo), clase `Immersion`. Ver [09-arquitectura](09-arquitectura.md#91-módulos).
 
 ### Verificación esperada (`tests/immersion.test.js`, LiquidFun real)
 

@@ -6,10 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadGame } from "./helpers/game.js";
 import { BUTTON } from "./helpers/duel.js";
-import { FLUID } from "../js/weapons.js";
+import { FLUID } from "../src/combat/weapons.js";
 
-const { KNOCKOUT, MAX_HP } = await import("../js/ActiveRagdoll.js");
-const { REPAIR } = await import("../js/pickups.js");
+const { KNOCKOUT, MAX_HP } = await import("../src/ragdoll/ActiveRagdoll.js");
+const { REPAIR } = await import("../src/level/pickups.js");
 
 const FRAME = 1 / 60;
 const AIM_RIGHT = [0, 0, 1, 0];
@@ -66,7 +66,7 @@ test("Infinito: cada nocaut de la ronda dura KNOCKOUT.step s más que el anterio
     const game = await infinite();
     freezeFlood(game);
     const [p1] = game.state.players;
-    const expected = [5, 8, 11, 14, 17, 18];
+    const expected = [3, 6, 9, 12, 15, 18, 18];
     for (const seconds of expected) {
         p1.hurt("b_1", 300);
         game.frames(3);

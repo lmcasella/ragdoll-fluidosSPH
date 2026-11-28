@@ -4,8 +4,11 @@ import { loadGame } from "../helpers/game.js";
 import { BUTTON, AIM_RIGHT, startDuel } from "../helpers/duel.js";
 import { createFakeAudioContext } from "../helpers/fake-audio.js";
 
-const { GameAudio, SOUNDS, MUSIC, AUDIO } = await import("../../js/audio.js");
-const { LEVEL } = await import("../../js/level.js");
+const { GameAudio, SOUNDS, MUSIC, AUDIO } = await import("../../src/audio/audio.js");
+const { LEVEL } = await import("../../src/level/level.js");
+const { CRATE } = await import("../../src/level/crates.js");
+
+const FRAMES_PER_SECOND = 60;
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 const name = (url) => url.match(/\/([^/]+)\.ogg$/)[1];
@@ -57,11 +60,11 @@ test("sin AudioContext todo es no-op y el juego corre igual", async () => {
     assert.equal(game.state.audio.play("hit"), false);
 });
 
-test("la tabla SOUNDS solo usa efectos de golpes, pasos, caídas, muertes, recogidas y fin de ronda", () => {
+test("la tabla SOUNDS solo usa efectos de golpes, pasos, caídas, muertes, recogidas, cajas y fin de ronda", () => {
     const files = Object.values(SOUNDS).flatMap((row) => row.files);
     assert.ok(files.length > 0);
     assert.ok(files.every((f) => !/^(laser|explosion)/.test(f)), `archivos: ${files}`);
-    assert.deepEqual(Object.keys(SOUNDS).sort(), ["block", "blockBreak", "death", "hit", "hurt", "land", "pickup", "repair", "roundEnd", "step"]);
+    assert.deepEqual(Object.keys(SOUNDS).sort(), ["block", "blockBreak", "crateBreak", "crateHit", "death", "hit", "hurt", "land", "pickup", "repair", "roundEnd", "step"]);
     assert.equal(SOUNDS.step.volume, 0.4);
     assert.equal(SOUNDS.step.cooldown, 0.22);
     assert.equal(SOUNDS.hurt.cooldown, 0.3);
@@ -143,6 +146,8 @@ test("recoger un arma de un punto del mapa suena pickup", async () => {
     const game = await boot(fake);
     await unlock(game);
     const point = game.state.pickups.points.find((p) => p.weapon === 2);
+    game.state.crates.enqueueDamage(point.crate, Infinity);
+    game.frames(Math.ceil(CRATE.itemPickupDelay * FRAMES_PER_SECOND) + 2);
     place(game, 0, point.x, point.y);
     game.frames(5);
     const events = fake.plays.map((p) => eventOf(p.buffer.url));

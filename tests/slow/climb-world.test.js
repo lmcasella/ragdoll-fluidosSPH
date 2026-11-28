@@ -10,9 +10,9 @@ import { loadGame } from "../helpers/game.js";
 const require = createRequire(import.meta.url);
 globalThis.Box2D = require("../../vendor/liquidfun.js");
 
-const { Climb, CLIMB, stageOf } = await import("../../js/climb.js");
-const { OneWayPlatforms } = await import("../../js/platforms.js");
-const { Pickups } = await import("../../js/pickups.js");
+const { Climb, CLIMB, stageOf } = await import("../../src/level/climb.js");
+const { OneWayPlatforms } = await import("../../src/level/platforms.js");
+const { Pickups } = await import("../../src/level/pickups.js");
 
 /**
  * Dirección donde dlmalloc ubica un bloque de 1 MiB: con el heap casi libre sale del tope, así que lo que se filtre
@@ -55,7 +55,9 @@ function consistent(climb) {
     assert.equal(world.GetBodyCount(), 1 + climb.points.length);
     let fixtures = 0;
     for (let f = climb.body.GetFixtureList(); Box2D.getPointer(f) !== 0; f = f.GetNext()) fixtures++;
-    assert.equal(fixtures, climb.level.solids.length);
+    const boxes = climb.items.filter((item) => item.fixture).length;
+    assert.equal(fixtures, climb.terrain.fixtureCount() + boxes, "los fixtures del cuerpo son los del terreno y las cajas rompibles");
+    assert.equal(climb.items.length, climb.level.solids.length);
 }
 
 test("C2: generar y liberar 6 etapas no hace crecer el heap y los registros coinciden con lo vivo", () => {

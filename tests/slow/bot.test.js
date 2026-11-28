@@ -1,15 +1,15 @@
 /**
- * Bot de prueba (#151) sobre la escena real: el script de `index.html` con LiquidFun real. El bot maneja a J2 como un
+ * Bot de prueba (#151) sobre la escena real: el script de `index.js` con LiquidFun real. El bot maneja a J2 como un
  * gamepad virtual (`Input.setVirtualPad`); J1 es un gamepad simulado que el test aprieta a mano.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadGame } from "../helpers/game.js";
+import { loadGame, giveAllWeapons } from "../helpers/game.js";
 
-const { LEVEL } = await import("../../js/level.js");
-const { Bot, BOT, buildNav } = await import("../../js/bot.js");
-const { MELEE } = await import("../../js/melee.js");
-const { PAD } = await import("../../js/Input.js");
+const { LEVEL } = await import("../../src/level/level.js");
+const { Bot, BOT, buildNav } = await import("../../src/ai/bot.js");
+const { MELEE } = await import("../../src/combat/melee.js");
+const { PAD } = await import("../../src/input/Input.js");
 
 const BUTTON_PUNCH = 1;
 const BUTTON_FIRE = 7;
@@ -138,7 +138,9 @@ test("bot: rueda hacia atrás ante un golpe que rompe la guardia", async () => {
 });
 
 test("bot: golpea en el aire con el rival abajo y cerca", async () => {
-    const game = await start();
+    const game = await start({ bot: false });
+    giveAllWeapons(game);
+    arm(game, NO_RNG);
     const x = pos(game, 1).get_x();
     teleport(game, 0, x - 1, pos(game, 1).get_y());
     teleport(game, 1, x, pos(game, 1).get_y() + 3);

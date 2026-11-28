@@ -1,4 +1,4 @@
-// Ejecuta el script de index.html en Node, con LiquidFun real y todo lo del navegador simulado, para probar
+// Ejecuta el index.js en Node, con LiquidFun real y todo lo del navegador simulado, para probar
 // gameplay de punta a punta: `const game = await loadGame()`, `game.setPad(0, { buttons: [0] })`, `game.frames(60)`.
 // Hay un juego por llamada a loadGame; el estado del juego está en `game.state` (globalThis.game del script).
 import { createRequire } from "node:module";
@@ -6,9 +6,10 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { WEAPONS } from "../../js/weapons.js";
+import { WEAPONS } from "../../src/combat/weapons.js";
 import { inert } from "./inert.js";
 import { FakeElement } from "./fake-dom.js";
+import { installFakePixi } from "./fake-pixi.js";
 
 const root = new URL("../../", import.meta.url);
 const require = createRequire(import.meta.url);
@@ -23,6 +24,15 @@ export function giveAllWeapons(game) {
 }
 
 /**
+ * Quita las cajas del juego (sin pedazos) y deja los ítems sueltos y activos en su lugar original, para las pruebas que no son
+ * de las cajas y necesitan el escenario despejado o el ítem a mano. El sistema queda sin cajas aunque empiece otra ronda.
+ */
+export function removeCrates(game) {
+    game.state.crates.dispose();
+    game.state.pickups.reset();
+}
+
+/**
  * Carga el juego en Node. `options.assets` mapea una URL del juego (por ejemplo "./assets/robot.rag.json") a una
  * función que recibe el JSON leído y devuelve el JSON a usar: sirve para probar cambios al rig solo en memoria.
  * `options.audioContext` es el constructor de un `AudioContext` falso (ver `tests/helpers/fake-audio.js`); sin él el
@@ -30,22 +40,15 @@ export function giveAllWeapons(game) {
  * elección por defecto del menú (o la que pidan `?bot=` y `localStorage`), para que las pruebas de gameplay no pasen
  * por el título y la cuenta regresiva; con `options.intro` arranca en `title`, como en el navegador.
  * `options.storage` es el `localStorage` falso del juego (con `getItem` y `setItem`); sin él no hay almacenamiento.
- * `game.hudTexts` y `game.laserMoves` espían lo dibujado en el último frame (capas HUD y mira).
+ * `game.hudTexts` y `game.laserStrokes` leen lo dibujado en el último frame (panel de debug HTML y mira láser en PIXI).
+ * El `PIXI` es el falso de `tests/helpers/fake-pixi.js`; el DOM falso tiene `document.querySelectorAll` por etiqueta.
  * Sin `intro`, la asignación de controles es la clásica de las pruebas: el teclado y el gamepad 0 en J1, el gamepad 1 en J2.
  * `options.map` es el mapa de la partida ("classic" por defecto, o "infinite"); se escribe en el menú antes de arrancar.
  */
 export async function loadGame(options = {}) {
     globalThis.__TEST_HOOKS__ = true;
     globalThis.Box2D = require("../../vendor/liquidfun.js");
-    globalThis.PIXI = {
-        Container: class {
-            addChild(child) {
-                return child;
-            }
-            removeChild() {}
-            destroy() {}
-        },
-    };
+    installFakePixi();
 
     const handlers = {};
     globalThis.window = {
@@ -53,24 +56,18 @@ export async function loadGame(options = {}) {
         innerHeight: 720,
         addEventListener: (type, fn) => (handlers[type] ??= []).push(fn),
     };
-    const elements = new Map();
-    const spy = { hudTexts: [], laserMoves: 0, arcs: 0 };
-    const spies = {
-        hudCanvas: { clearRect: () => (spy.hudTexts.length = 0), fillText: (text) => spy.hudTexts.push(String(text)) },
-        pickupCanvas: { clearRect: () => ((spy.laserMoves = 0), (spy.arcs = 0)), moveTo: () => spy.laserMoves++, arc: () => spy.arcs++ },
-    };
+    class FakeCanvas extends FakeElement {
+        constructor() {
+            super("canvas");
+        }
+    }
+    const body = new FakeElement("body");
+    const gameContainer = body.appendChild(new FakeElement("div"));
     globalThis.document = {
-        getElementById: (id) => {
-            if (!elements.has(id)) {
-                const context = inert({ createLinearGradient: () => inert(), ...spies[id] });
-                elements.set(id, inert({ width: 0, height: 0, getContext: () => context }));
-            }
-            return elements.get(id);
-        },
-        createElement: (tag) =>
-            tag === "canvas"
-                ? inert({ width: 0, height: 0, style: {}, getContext: () => inert({ createRadialGradient: () => inert() }) })
-                : new FakeElement(tag),
+        body,
+        getElementById: (id) => (id === "gameContainer" ? gameContainer : inert()),
+        createElement: (tag) => (tag === "canvas" ? new FakeCanvas() : new FakeElement(tag)),
+        querySelectorAll: (tag) => body.findAllByTag(tag),
     };
 
     if (options.storage) globalThis.localStorage = options.storage;
@@ -97,8 +94,7 @@ export async function loadGame(options = {}) {
         return { json: async () => (patch ? patch(JSON.parse(text)) : JSON.parse(text)) };
     };
 
-    const html = readFileSync(new URL("index.html", root), "utf8");
-    const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(
+    const source = readFileSync(new URL("index.js", root), "utf8").replace(
         /from "(\.\/[^"]+)"/g,
         (_, path) => `from "${new URL(path, root).href}"`,
     );
@@ -130,17 +126,14 @@ export async function loadGame(options = {}) {
     return {
         state: globalThis.game,
         handlers,
-        /** Textos que se dibujaron en el HUD en el último frame. */
+        /** Líneas de texto que muestra el panel de debug HTML en el último frame (vacío con el menú cerrado). */
         get hudTexts() {
-            return spy.hudTexts;
+            const { root, body } = globalThis.game.debugPanel;
+            return root.hidden ? [] : body.textContent.split("\n");
         },
-        /** Trazos `moveTo` del canvas de la capa de mira (mira láser y golpes) en el último frame. */
-        get laserMoves() {
-            return spy.laserMoves;
-        },
-        /** Círculos `arc` del canvas de la capa de mira en el último frame (los puntos del debug). */
-        get arcs() {
-            return spy.arcs;
+        /** Trazos de la mira láser de los dos jugadores en el último frame. */
+        get laserStrokes() {
+            return globalThis.game.aimLaserView.graphics.reduce((total, graphics) => total + graphics.strokes.length, 0);
         },
         get now() {
             return clock / 1000;

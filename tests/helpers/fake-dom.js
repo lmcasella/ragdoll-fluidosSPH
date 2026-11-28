@@ -1,7 +1,7 @@
 import { inert } from "./inert.js";
 
 /**
- * Elemento del DOM falso para probar `js/hud.js` en Node: guarda `className` (con `classList`), `style`, `textContent`,
+ * Elemento del DOM falso para probar `src/ui/hud.js` en Node: guarda `className` (con `classList`), `style`, `textContent`,
  * `innerHTML` y los hijos. `getContext` devuelve un contexto inerte, como los canvas de `loadGame`.
  */
 export class FakeElement {
@@ -51,6 +51,20 @@ export class FakeElement {
         child.parent = this;
         this.children.push(child);
         return child;
+    }
+
+    /** Inserta `child` como primer hijo, como `Element.prepend`. */
+    prepend(child) {
+        child.parent = this;
+        this.children.unshift(child);
+        return child;
+    }
+
+    /** Todos los nodos con la etiqueta `tag` de este subárbol, en orden. */
+    findAllByTag(tag, out = []) {
+        if (this.tag === tag) out.push(this);
+        for (const child of this.children) child.findAllByTag(tag, out);
+        return out;
     }
 
     getContext() {
