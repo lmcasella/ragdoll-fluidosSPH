@@ -1037,7 +1037,7 @@ export class Bot {
         let lower = null;
         for (const point of points) {
             const crate = point.crate ?? null;
-            if (crate === this.abandonedCrate) continue;
+            if (crate !== null && crate === this.abandonedCrate) continue;
             if (!(point.active || crate) || !(point.kind === "repair" ? wantsRepair : wantsWeapon(point.weapon))) continue;
             search ??= this.search(cur);
             const { dist, parent } = search;
@@ -1065,6 +1065,7 @@ export class Bot {
     /**
      * Rompe a golpes la caja de un ítem sobre la plataforma `cur`: si está parado encima de ella se baja por el costado; si no,
      * camina hacia ella hasta quedar a `crateRange` m en horizontal, apunta a su centro y golpea (un golpe por pulsación) mientras mire hacia ella.
+     * Con `crateGiveUp` s de golpes sin romperla la abandona (`givenUpOn`). `now` es el reloj de simulación, s.
      */
     breakCrate(me, cur, crate, now) {
         const position = me.torso.GetPosition();
@@ -1084,8 +1085,8 @@ export class Bot {
     }
 
     /**
-     * Lleva la cuenta de cuánto hace que golpea crate y, pasados crateGiveUp s sin romperla, la abandona (bandonedCrate) para
-     * que seekPickup la salte. Si pasaron más de crateGiveUp s desde el último golpe a una caja, la cuenta empieza de nuevo.
+     * Lleva la cuenta de cuánto hace que golpea `crate` y, pasados `crateGiveUp` s sin romperla, la abandona (`abandonedCrate`)
+     * para que `seekPickup` la salte. Si pasaron más de `crateGiveUp` s desde el último golpe, la cuenta empieza de nuevo.
      */
     givenUpOn(crate, now) {
         const lastStrike = this.crateStrike;
