@@ -134,7 +134,7 @@ class FakeSprite extends FakeContainer {
 }
 /**
  * `Graphics` falso: cuenta cuántos se construyeron (`constructed`) y guarda lo trazado desde el último `clear`:
- * `circles` (`x`, `y`, `radius`), `polygons` (lista plana de puntos), `moveTos`, `lineTos`, `arcs`, `cuts`, `fills` y `strokes` (los estilos recibidos).
+ * `circles` (`x`, `y`, `radius`), `roundRects` (`x`, `y`, `width`, `height`, `radius`), `polygons` (lista plana de puntos), `moveTos`, `lineTos`, `arcs`, `cuts`, `fills` y `strokes` (los estilos recibidos).
  */
 class FakeGraphics extends FakeContainer {
     static constructed = 0;
@@ -148,6 +148,7 @@ class FakeGraphics extends FakeContainer {
 
     reset() {
         this.rectangles = 0;
+        this.roundRects = [];
         this.arcs = 0;
         this.moveTos = 0;
         this.cuts = 0;
@@ -166,6 +167,11 @@ class FakeGraphics extends FakeContainer {
 
     rect() {
         this.rectangles++;
+        return this;
+    }
+
+    roundRect(x, y, width, height, radius) {
+        this.roundRects.push({ x, y, width, height, radius });
         return this;
     }
 

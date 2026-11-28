@@ -1,7 +1,5 @@
-import { tintOf } from "../core/color.js";
 import { createSurfaceFilter, encodeSurface, setSurfaceFilterLights, updateSurfaceFilter, updateSurfaceFilterFrame } from "./surfaceFilter.js";
-import { NUT } from "./pickupView.js";
-import { drawDrop, drawWrench } from "./itemShapes.js";
+import { CRATE_STAMP, CRATE_STAMP_ICONS, drawCrateStamp } from "./crateStamps.js";
 
 /** Material con que se pintan las cajas y sus pedazos: la madera, dibujada en el marco de cada caja (`docs/design/13-arte.md` §13.2). */
 const CRATE_SURFACE = "wood";
@@ -17,14 +15,6 @@ const GREEN_SHIFT = 8;
 
 /** Bits que se desplaza el canal rojo dentro de un color de 24 bits. */
 const RED_SHIFT = 16;
-
-/**
- * Marca de embalaje pintada en el frente de la caja (`docs/design/04-fluidos.md` §4.2): `size` es el alto de la gota o el
- * largo de la llave, en m (la caja mide 0,7 m); `alpha`, la opacidad de la pintura; `wrenchTilt`, el giro de la llave sobre
- * la caja, en rad; `blendMode`, cómo se mezcla con la madera: multiplicar tiñe sin tapar la veta ni el desgaste. La llave
- * toma el verde del ítem de reparación (`NUT.edge`).
- */
-export const CRATE_STAMP = { size: 0.42, alpha: 1, wrenchTilt: 0.785, blendMode: "multiply" };
 
 /**
  * Tinte que escala el canal verde del color codificado de la madera (que se dibuja con desgaste 1) por `wear`, de 0 a 1:
@@ -60,8 +50,8 @@ function drawWoodRectangle(graphics, size, pixelsPerMeter) {
  * cada uno lleva su propio filtro de materiales (`createSurfaceFilter`), creado con la entrada: la madera se dibuja en el marco
  * local del cuerpo (`updateSurfaceFilterFrame`), así la veta y los listones se mueven y giran con él, con la luz del escenario.
  * Un pedazo muestra su tramo de la caja entera (su desplazamiento dentro de ella). El desgaste va en el tinte, de 0 (nueva)
- * a 1 (a punto de romperse). Encima, en la misma capa del nivel (debajo de los robots) y multiplicada sobre la madera, la
- * marca de embalaje (`CRATE_STAMP`: una gota del color del arma o una llave inglesa para la reparación) se pinta una vez,
+ * a 1 (a punto de romperse). Encima, en la misma capa del nivel (debajo de los robots) y con mezcla normal, la marca de
+ * embalaje (`crateStamps.js`: una placa con el ícono del material o de la reparación) se pinta una vez, sin tinte de desgaste,
  * queda quieta sobre la caja y gira con ella. No lee Box2D: recibe los datos planos de `Crates`.
  */
 export class CrateView {
@@ -69,14 +59,14 @@ export class CrateView {
      * @param {object} options
      * @param {PIXI.Container} options.levelParent capa del nivel, en px a `pixelsPerMeter` con la cámara aplicada
      * @param {number} options.pixelsPerMeter px por metro de la geometría
-     * @param {object[]} options.weapons tabla de armas (`id`, `name`, `color`)
+     * @param {Object<number, string>} options.materialNames clave de material (`WATER`, `HONEY`, `LAVA`, `ACID`) de cada id de arma, la de `CRATE_STAMP_ICONS`
      * @param {number} options.crateSide lado de la caja, en m
      * @param {{width: number, height: number}} options.pieceSize ancho y alto de cada pedazo, en m
      * @param {(filter: PIXI.Filter) => void} options.registerOccluder recibe cada filtro de material al crearse, para que el mapa de luz lo apague al dibujar la oclusión
      */
-    constructor({ levelParent, pixelsPerMeter, weapons, crateSide, pieceSize, registerOccluder }) {
+    constructor({ levelParent, pixelsPerMeter, materialNames, crateSide, pieceSize, registerOccluder }) {
         this.pixelsPerMeter = pixelsPerMeter;
-        this.weapons = weapons;
+        this.materialNames = materialNames;
         this.crateSide = crateSide;
         this.pieceSize = pieceSize;
         this.registerOccluder = registerOccluder;
@@ -200,27 +190,17 @@ export class CrateView {
     }
 
     /**
-     * Pinta la marca de embalaje de la entrada para el ítem de `point`: la llave inglesa de la reparación, o la gota del color
-     * del arma. Un arma que no está en la tabla no lleva marca.
+     * Pinta la marca de embalaje de la entrada para el ítem de `point`: la placa con el ícono de su material, o con la llave
+     * de la reparación. Un arma sin ícono no lleva marca.
      * @param {object} entry entrada del pool
      * @param {object} point punto de aparición de `Pickups`
      */
     buildStamp(entry, point) {
-        const { stamp } = entry;
-        const { size, alpha, wrenchTilt } = CRATE_STAMP;
-        const pixelsPerMeter = this.pixelsPerMeter;
+        const materialKey = point.kind === "repair" ? "repair" : this.materialNames[point.weapon];
+        const icon = CRATE_STAMP_ICONS[materialKey];
         entry.point = point;
-        stamp.clear();
-        entry.drawable = true;
-        if (point.kind === "repair") {
-            drawWrench(stamp, { length: size, color: tintOf(...NUT.edge), alpha, pixelsPerMeter, tilt: wrenchTilt });
-            return;
-        }
-        const weapon = this.weapons.find((candidate) => candidate.id === point.weapon);
-        if (!weapon) {
-            entry.drawable = false;
-            return;
-        }
-        drawDrop(stamp, { height: size, color: tintOf(...weapon.color), alpha, pixelsPerMeter });
+        entry.stamp.clear();
+        entry.drawable = icon !== undefined;
+        if (entry.drawable) drawCrateStamp(entry.stamp, { icon, pixelsPerMeter: this.pixelsPerMeter });
     }
 }

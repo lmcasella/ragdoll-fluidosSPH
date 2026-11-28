@@ -364,10 +364,11 @@ buoyancy.register(players);
 const debug = new Debug();
 const overlayOptions = { parent: scene.overlayLayer, pixelsPerMeter: PIXELS_PER_METER };
 const pickupView = new PickupView({ parent: scene.pickupLayer, pixelsPerMeter: PIXELS_PER_METER });
+const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
 const crateView = new CrateView({
     levelParent: scene.levelLayer,
     ...overlayOptions,
-    weapons: WEAPONS,
+    materialNames: FLUID_NAMES,
     crateSide: CRATE.side,
     pieceSize: { width: CRATE.side * CRATE.pieceSize.width, height: CRATE.side * CRATE.pieceSize.height },
     registerOccluder: (filter) => scene.addOccluderFilters(filter),
@@ -754,7 +755,6 @@ let firstFrame = true;
 let debugSteps = 0;
 let debugSubsteps = 0;
 let debugCfl = 1;
-const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
 const pickupViewData = new WeakMap();
 const pickupViewPoints = [];
 

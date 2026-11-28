@@ -9,12 +9,12 @@ import { installFakePixi } from "./helpers/fake-pixi.js";
 
 const { SURFACES } = await import("../src/level/surfaces.js");
 const { CRATE } = await import("../src/level/crates.js");
-const { WEAPONS, FLUID } = await import("../src/combat/weapons.js");
+const { FLUID } = await import("../src/combat/weapons.js");
 const { SURFACE_FRAGMENT, SURFACE_ID_SCALE, encodeSurface } = await import("../src/render/surfaceFilter.js");
 const { createLightSet } = await import("../src/render/lighting.js");
-const { CrateView, CRATE_STAMP } = await import("../src/render/crateView.js");
-const { ITEM_SHAPES } = await import("../src/render/itemShapes.js");
-const { NUT } = await import("../src/render/pickupView.js");
+const { CrateView } = await import("../src/render/crateView.js");
+const { CRATE_STAMP, CRATE_STAMP_ICONS } = await import("../src/render/crateStamps.js");
+const { ITEM_ICON } = await import("../src/render/pickupView.js");
 const { tintOf } = await import("../src/core/color.js");
 
 const PIXELS_PER_METER = 32;
@@ -28,6 +28,7 @@ const POSE_B = { x: -7.5, y: 11, angle: -1.2 };
 const CORNER = { x: CRATE.side / 2, y: CRATE.side / 2 };
 const PIECE_SIZE = { width: CRATE.side * CRATE.pieceSize.width, height: CRATE.side * CRATE.pieceSize.height };
 const WATCH_FRAMES = 3;
+const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
 
 /** Punto del marco de la caja (m) en el mundo, para una caja con la pose `pose`. */
 function toWorld(point, pose) {
@@ -54,7 +55,7 @@ function newView() {
         levelParent: new pixi.Container(),
         parent: new pixi.Container(),
         pixelsPerMeter: PIXELS_PER_METER,
-        weapons: WEAPONS,
+        materialNames: FLUID_NAMES,
         crateSide: CRATE.side,
         pieceSize: PIECE_SIZE,
         registerOccluder: (filter) => registered.push(filter),
@@ -77,7 +78,7 @@ test("la madera es el material 5: el shader la reconoce, la dibuja en el marco l
     assert.ok(!/steelColor\(frameOf|concreteColor\(frameOf|plateColor\(frameOf/.test(SURFACE_FRAGMENT), "solo la madera usa el marco");
     assert.ok(SURFACE_FRAGMENT.includes("vec3(world, 0.0)"), "la luz sigue en coordenadas de mundo");
     for (const surface of Object.keys(SURFACES)) {
-        const code = encodeSurface({ surface, wear: 1 });
+        const code = encodeSurface({ surface, wear: 0.5 });
         const red = (code >> RED_SHIFT) & CHANNEL_MAX;
         assert.ok(red <= CHANNEL_MAX);
         assert.equal(Math.round((red / CHANNEL_MAX) * SURFACE_ID_SCALE), SURFACES[surface].id, `id de ${surface}`);
@@ -120,22 +121,61 @@ test("un pedazo muestra su tramo de la caja: su centro cae en su desplazamiento 
     assert.ok(Math.abs(center.x - piece.offsetX) < COORDINATE_TOLERANCE && Math.abs(center.y - piece.offsetY) < COORDINATE_TOLERANCE);
 });
 
-test("la marca de embalaje es una gota del color del arma o una llave para la reparación, multiplicada sobre la madera, y se pinta una sola vez", () => {
+const repairCrate = { point: { kind: "repair" }, ...POSE_B, wear: 0.5 };
+const STAMPED_CRATES = [
+    { name: "agua", crate: { ...crateAt(POSE_A, FLUID.WATER), wear: 0.5 }, polygons: 2, circles: 0 },
+    { name: "miel", crate: { ...crateAt(POSE_A, FLUID.HONEY), wear: 0.5 }, polygons: 3, circles: 0 },
+    { name: "lava", crate: { ...crateAt(POSE_A, FLUID.LAVA), wear: 0.5 }, polygons: 2, circles: 4 },
+    { name: "ácido", crate: { ...crateAt(POSE_A, FLUID.ACID), wear: 0.5 }, polygons: 3, circles: 3 },
+    { name: "reparación", crate: repairCrate, polygons: 1, circles: 0 },
+];
+
+test("la marca de embalaje es una placa oscura con borde claro y un ícono distinto por material, con mezcla normal y sin tinte de desgaste", () => {
     const { view } = newView();
-    const lava = WEAPONS.find((weapon) => weapon.id === FLUID.LAVA);
-    const repair = { point: { kind: "repair" }, ...POSE_B, wear: 0 };
-    const crates = [crateAt(POSE_A, FLUID.LAVA), repair];
+    update(view, STAMPED_CRATES.map((row) => row.crate));
+    const stamps = view.crateEntries.map((entry) => entry.stamp);
+    const plateSide = CRATE_STAMP.plateSide * PIXELS_PER_METER;
+    for (const [index, row] of STAMPED_CRATES.entries()) {
+        const stamp = stamps[index];
+        assert.deepEqual(stamp.roundRects, [{ x: -plateSide / 2, y: -plateSide / 2, width: plateSide, height: plateSide, radius: CRATE_STAMP.plateCorner * PIXELS_PER_METER }], `placa de ${row.name}`);
+        assert.deepEqual(stamp.fills[0], { color: tintOf(...CRATE_STAMP.plateFill) }, `relleno de la placa de ${row.name}`);
+        assert.deepEqual(stamp.strokes[0], { width: CRATE_STAMP.plateEdgeWidth * PIXELS_PER_METER, color: tintOf(...CRATE_STAMP.plateEdge) }, `borde de la placa de ${row.name}`);
+        assert.equal(stamp.polygons.length, row.polygons, `polígonos de ${row.name}`);
+        assert.equal(stamp.circles.length, row.circles, `círculos de ${row.name}`);
+        assert.equal(stamp.blendMode, "normal", `mezcla de ${row.name}`);
+        assert.equal(stamp.tint, 0xffffff, `sin tinte de desgaste en ${row.name}`);
+        assert.ok(view.crateEntries[index].body.tint !== 0xffffff, "la madera sí se oscurece con el desgaste");
+        assert.equal(stamp.visible, true);
+    }
+    const icons = stamps.map((stamp) => JSON.stringify([stamp.polygons, stamp.circles, stamp.fills]));
+    assert.equal(new Set(icons).size, STAMPED_CRATES.length, "cada material tiene su ícono");
+});
+
+test("la llave de la marca va en acero con contorno claro, girada, y el agua lleva su brillo sin relleno", () => {
+    const { view } = newView();
+    update(view, [crateAt(POSE_A, FLUID.WATER), repairCrate]);
+    const [water, repair] = view.crateEntries.map((entry) => entry.stamp);
+    assert.deepEqual(repair.fills[1], { color: tintOf(...ITEM_ICON.repair.wrenchColor) });
+    assert.equal(repair.strokes[1].color, tintOf(...CRATE_STAMP_ICONS.repair[0].stroke.color));
+    assert.equal(repair.strokes[1].width, CRATE_STAMP_ICONS.repair[0].stroke.width * PIXELS_PER_METER);
+    const heights = repair.polygons[0].filter((_, index) => index % 2 === 1);
+    const verticalReach = Math.max(...heights) - Math.min(...heights);
+    const iconSidePixels = CRATE_STAMP.iconSide * PIXELS_PER_METER;
+    assert.ok(verticalReach > iconSidePixels / 2, "girada 45 grados: la llave horizontal (de alto 0,38) sube en diagonal");
+    assert.equal(water.fills.length, 2, "placa y gota; el brillo no se rellena");
+    assert.equal(water.strokes.length, 2, "borde de la placa y brillo");
+});
+
+test("la marca se pinta una sola vez y un arma sin ícono no lleva marca", () => {
+    const { view } = newView();
+    const crates = [crateAt(POSE_A, FLUID.LAVA), crateAt(POSE_B, FLUID.STONE)];
     update(view, crates);
-    const [drop, wrench] = view.crateEntries.map((entry) => entry.stamp);
-    assert.equal(drop.polygons.length, 1);
-    assert.deepEqual(drop.fills, [{ color: tintOf(...lava.color), alpha: CRATE_STAMP.alpha }]);
-    assert.deepEqual([drop.blendMode, wrench.blendMode], ["multiply", "multiply"], "tiñe la madera sin tapar la veta");
-    assert.equal(wrench.polygons[0].length, ITEM_SHAPES.wrench.outline.length * 2);
-    assert.deepEqual(wrench.fills, [{ color: tintOf(...NUT.edge), alpha: CRATE_STAMP.alpha }]);
-    assert.equal(wrench.strokes.length, 0, "la marca de embalaje no lleva contorno");
-    const clears = [drop.clears, wrench.clears];
+    const [lava, unknown] = view.crateEntries.map((entry) => entry.stamp);
+    assert.equal(unknown.visible, false);
+    assert.equal(unknown.polygons.length, 0);
+    const clears = [lava.clears, unknown.clears];
     for (let frame = 0; frame < WATCH_FRAMES; frame++) update(view, crates);
-    assert.deepEqual([drop.clears, wrench.clears], clears, "no se vuelve a pintar");
+    assert.deepEqual([lava.clears, unknown.clears], clears, "no se vuelve a pintar");
 });
 
 test("la marca queda quieta sobre la caja: sigue su posición y su giro", () => {
