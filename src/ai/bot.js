@@ -40,6 +40,7 @@ import { fallTime } from "../core/physics/formulas.js";
  *   `replan`: cada cuánto reelige destino;
  * - `pickupReach`: por un arma que no tiene o con el tanque vacío, aristas máximas de la ruta hasta un punto de aparición para ir a buscarlo;
  * - `crateRange`: distancia horizontal (m) al centro de la caja de un ítem a la que deja de acercarse y la golpea;
+ * - `crateGiveUp`: segundos golpeando una caja sin romperla tras los que la abandona y sigue con otra cosa;
  * - `crateStandHeight`: altura (m) sobre el centro de una caja hasta la que los pies cuentan como parado encima de ella (y a `crateRange` en horizontal): el bot se baja por el costado en vez de quedarse sobre la caja;
  * - `crateClearance`: distancia horizontal (m) al centro de una caja apoyada en la plataforma a la que elige el punto de despegue o de aterrizaje de un salto;
  * - `repairHp`: con menos salud que esto busca también el ítem de reparación (con `pickupReach` aristas o menos);
@@ -76,6 +77,7 @@ export const BOT = {
     replan: 0.5,
     pickupReach: 3,
     crateRange: 0.9,
+    crateGiveUp: 3,
     crateStandHeight: 0.5,
     crateClearance: 0.9,
     repairHp: 40,
@@ -354,6 +356,8 @@ export class Bot {
         this.aimStamp = -Infinity;
         this.tankSeen = null;
         this.weaponTarget = null;
+        this.crateStrike = null;
+        this.abandonedCrate = null;
         this.burstUntil = -Infinity;
         this.burstReadyAt = -Infinity;
         this.hurtAt = -Infinity;
@@ -777,7 +781,7 @@ export class Bot {
      */
     move(game, me, foe, cur, foeNode, foeTop, adx, dx, dy, dir, now) {
         if (this.evade(me, cur, dir, now)) return;
-        if (this.seekPickup(me, cur, game.pickups ?? [])) return;
+        if (this.seekPickup(me, cur, game.pickups ?? [], now)) return;
         if (foeTop < this.minTop) {
             this.navigate(me, cur, this.highest(cur));
             return;
@@ -1024,7 +1028,7 @@ export class Bot {
      * aristas o menos. Un punto con caja (`point.crate`) cuenta por la posición actual de la caja, la rompe para sacar el
      * ítem y se descarta si queda fuera de ese alcance (o no está sobre una plataforma). Devuelve verdadero si usó el frame.
      */
-    seekPickup(me, cur, points) {
+    seekPickup(me, cur, points, now) {
         const wantsRepair = me.hp < this.config.repairHp;
         const wantsWeapon = (weapon) => !((me.tanks.get(weapon) ?? 0) > 0);
         if (cur === null) return false;
@@ -1033,6 +1037,7 @@ export class Bot {
         let lower = null;
         for (const point of points) {
             const crate = point.crate ?? null;
+            if (crate === this.abandonedCrate) continue;
             if (!(point.active || crate) || !(point.kind === "repair" ? wantsRepair : wantsWeapon(point.weapon))) continue;
             search ??= this.search(cur);
             const { dist, parent } = search;
@@ -1052,7 +1057,7 @@ export class Bot {
         best ??= lower;
         if (best === null) return false;
         if (best.node !== cur) this.navigate(me, cur, best.node);
-        else if (best.point.crate) this.breakCrate(me, cur, best.point.crate);
+        else if (best.point.crate) this.breakCrate(me, cur, best.point.crate, now);
         else this.walkWithin(cur, me.torso.GetPosition().get_x(), best.point.x);
         return true;
     }
@@ -1061,7 +1066,7 @@ export class Bot {
      * Rompe a golpes la caja de un ítem sobre la plataforma `cur`: si está parado encima de ella se baja por el costado; si no,
      * camina hacia ella hasta quedar a `crateRange` m en horizontal, apunta a su centro y golpea (un golpe por pulsación) mientras mire hacia ella.
      */
-    breakCrate(me, cur, crate) {
+    breakCrate(me, cur, crate, now) {
         const position = me.torso.GetPosition();
         const dx = crate.x - position.get_x();
         const dy = crate.y - position.get_y();
@@ -1074,7 +1079,22 @@ export class Bot {
             return;
         }
         this.aim(dx, dy);
+        if (this.givenUpOn(crate, now)) return;
         if (me.grounded && Math.sign(dx) === me.side) this.pulse(PAD.punch);
+    }
+
+    /**
+     * Lleva la cuenta de cuánto hace que golpea crate y, pasados crateGiveUp s sin romperla, la abandona (bandonedCrate) para
+     * que seekPickup la salte. Si pasaron más de crateGiveUp s desde el último golpe a una caja, la cuenta empieza de nuevo.
+     */
+    givenUpOn(crate, now) {
+        const lastStrike = this.crateStrike;
+        if (lastStrike === null || lastStrike.crate !== crate || now - lastStrike.lastAt > this.config.crateGiveUp) this.crateStrike = { crate, since: now, lastAt: now };
+        else lastStrike.lastAt = now;
+        if (now - this.crateStrike.since < this.config.crateGiveUp) return false;
+        this.abandonedCrate = crate;
+        this.crateStrike = null;
+        return true;
     }
 
     /**

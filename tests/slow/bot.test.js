@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadGame } from "../helpers/game.js";
+import { loadGame, giveAllWeapons } from "../helpers/game.js";
 
 const { LEVEL } = await import("../../src/level/level.js");
 const { Bot, BOT, buildNav } = await import("../../src/ai/bot.js");
@@ -138,7 +138,9 @@ test("bot: rueda hacia atrás ante un golpe que rompe la guardia", async () => {
 });
 
 test("bot: golpea en el aire con el rival abajo y cerca", async () => {
-    const game = await start();
+    const game = await start({ bot: false });
+    giveAllWeapons(game);
+    arm(game, NO_RNG);
     const x = pos(game, 1).get_x();
     teleport(game, 0, x - 1, pos(game, 1).get_y());
     teleport(game, 1, x, pos(game, 1).get_y() + 3);
