@@ -2,9 +2,9 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -13,11 +13,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   test:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,13 +27,23 @@ jobs:
           node-version: 24
       - run: node --test "tests/**/*.test.js"
 
-  build:
+  redeploy-from-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Rebuild the site from main so the github-pages environment accepts it
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  release:
     needs: test
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -53,8 +64,8 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
-            echo "::warning::Tag $TAG already exists; deploying without a new release (bump CHANGELOG.md to release)"
-            exit 0
+            echo "::error::Tag $TAG already exists; every release needs a new version in CHANGELOG.md"
+            exit 1
           fi
           awk -v heading="## [${TAG#v}]" '
             index($0, heading) == 1 { found = 1; next }
@@ -64,17 +75,41 @@ jobs:
           git tag "$TAG"
           git push origin "refs/tags/$TAG"
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
-      - name: Stage site files
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
+
+  build:
+    needs: [test, release]
+    if: >-
+      always()
+      && github.ref == 'refs/heads/main'
+      && github.event_name != 'pull_request'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage main at the root and dev under /dev
         run: |
-          mkdir _site
-          cp index.html _site/
-          for dir in js lib vendor assets audio; do
-            if [ -d "$dir" ]; then cp -r "$dir" _site/; fi
-          done
+          stage_site() {
+            source_dir="$1"
+            target_dir="$2"
+            version="$3"
+            mkdir -p "$target_dir"
+            cp "$source_dir/index.html" "$target_dir/"
+            for file in index.js; do
+              if [ -f "$source_dir/$file" ]; then cp "$source_dir/$file" "$target_dir/"; fi
+            done
+            for dir in js src lib vendor assets audio; do
+              if [ -d "$source_dir/$dir" ]; then cp -r "$source_dir/$dir" "$target_dir/"; fi
+            done
+            printf '{"version":"%s","commit":"%s"}\n' "$version" "$(git -C "$source_dir" rev-parse --short HEAD)" > "$target_dir/version.json"
+          }
+          main_version=$(sed -n 's/^## \[\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          git worktree add "$RUNNER_TEMP/dev-source" origin/dev
+          stage_site . _site "v$main_version"
+          stage_site "$RUNNER_TEMP/dev-source" _site/dev "dev"
           touch _site/.nojekyll
-          printf '{"version":"%s","commit":"%s"}\n' "$TAG" "$(git rev-parse --short HEAD)" > _site/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -83,6 +118,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
