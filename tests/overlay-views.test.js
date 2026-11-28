@@ -54,7 +54,7 @@ test("las capas de debug apagadas quedan vacías: no dibujan ni se redibujan en 
     for (const graphics of layers) assert.equal(graphics.strokes.length + graphics.fills.length, 0);
 });
 
-test("un recogible por punto de aparición: tubo de ensayo con el líquido del arma, tuerca con llave y halo para la reparación; los inactivos se ocultan", async () => {
+test("un recogible por punto de aparición: tubo de ensayo con el líquido del arma, llave y halo para la reparación; los inactivos se ocultan", async () => {
     const game = await loadGame();
     removeCrates(game);
     const { pickupView } = game.state;
@@ -68,10 +68,7 @@ test("un recogible por punto de aparición: tubo de ensayo con el líquido del a
         if (point.kind === "repair") {
             assert.equal(entry.repair.visible, true);
             assert.equal(entry.tube.visible, false);
-            assert.equal(entry.nut.polygons.length, 2, "hexágono de relleno y hexágono de borde");
-            assert.equal(entry.nut.fills.length, 1);
-            assert.equal(entry.nut.strokes.length, 1);
-            assert.equal(entry.nut.cuts, 1, "con el agujero recortado del relleno");
+            assert.equal(entry.nut, undefined, "sin tuerca");
             assert.equal(entry.wrench.polygons.length, 2, "la llave: relleno y contorno");
             assert.equal(entry.wrench.strokes.length, 1, "con contorno claro");
             assert.equal(entry.halo.circles.length, 1, "el halo");

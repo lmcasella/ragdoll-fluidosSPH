@@ -2,15 +2,6 @@ import { tintOf } from "../core/color.js";
 import { TAU, lerp } from "../core/math/scalar.js";
 import { drawWrench } from "./itemShapes.js";
 
-/** Grosor del borde de la tuerca, en m. */
-const NUT_OUTLINE_M = 0.06;
-
-/**
- * Tuerca del ítem de reparación (#156): lados del hexágono, radio del agujero relativo al del ícono y colores `[r, g, b]`
- * del relleno y del borde.
- */
-export const NUT = { sides: 6, hole: 0.4, fill: [190, 200, 210], edge: [80, 220, 120] };
-
 /**
  * Aspecto y movimiento de los ítems sueltos (`docs/design/04-fluidos.md` §4.2). Distancias en m, tiempos en s, colores `[r, g, b]`
  * de 0 a 255 y opacidades de 0 a 1.
@@ -21,9 +12,9 @@ export const NUT = { sides: 6, hole: 0.4, fill: [190, 200, 210], edge: [80, 220,
  * - `liquid`: la superficie del líquido son `crestCount` crestas (círculos de `crestRadius`) que suben y bajan desfasadas; las
  *   burbujas se aclaran hacia el blanco `bubbleLighten` (de 0 a 1). `materials` da por material (la clave `material` del punto: `WATER`, `HONEY`, `LAVA` o `ACID`; el color sale del punto): `waveAmplitude` y `wavePeriod` de la superficie, y opcionalmente `glow` (el líquido oscurece hasta
  *   `depth`, de 0 a 1, y vuelve cada `period`) y `bubbles` (`count` burbujas de `radius` que suben cada `period`);
- * - `repair`: la tuerca de `nutRadius`, la llave de `wrenchLength` y `wrenchColor` con un contorno claro (`wrenchOutlineColor`, de
+ * - `repair`: la llave de `wrenchLength` y `wrenchColor` con un contorno claro (`wrenchOutlineColor`, de
  *   `wrenchOutlineWidth` m) que da una vuelta cada `wrenchTurnPeriod`, y
- *   el halo de `haloRadius`, `haloAlpha` y el color `NUT.edge`.
+ *   el halo de `haloRadius`, `haloAlpha` y `haloColor`.
  */
 export const ITEM_ICON = {
     bob: { amplitude: 0.08, period: 2 },
@@ -50,7 +41,7 @@ export const ITEM_ICON = {
             ACID: { wavePeriod: 1, waveAmplitude: 0.04, bubbles: { count: 4, period: 1.1, radius: 0.025 } },
         },
     },
-    repair: { nutRadius: 0.3, wrenchLength: 0.75, wrenchColor: [95, 120, 160], wrenchOutlineColor: [230, 240, 255], wrenchOutlineWidth: 0.035, wrenchTurnPeriod: 3, haloRadius: 0.5, haloAlpha: 0.3 },
+    repair: { wrenchLength: 0.75, wrenchColor: [95, 120, 160], wrenchOutlineColor: [230, 240, 255], wrenchOutlineWidth: 0.035, wrenchTurnPeriod: 3, haloRadius: 0.5, haloAlpha: 0.3, haloColor: [80, 220, 120] },
 };
 
 /** Mayor cantidad de burbujas que lleva un material de `ITEM_ICON.liquid.materials`: las que se crean por ítem. */
@@ -111,32 +102,11 @@ function bottomArc(radius, centerY, pixelsPerMeter) {
     return points;
 }
 /**
- * Dibuja la tuerca hexagonal de la reparación centrada en el origen del gráfico, con el agujero circular recortado del
- * relleno; el borde se traza aparte, después del recorte, para que `cut` no lo toque.
- * @param {PIXI.Graphics} graphics gráfico ya vaciado
- * @param {number} radius radio de la tuerca, en m
- * @param {number} pixelsPerMeter px por metro de la geometría
- */
-export function drawNut(graphics, radius, pixelsPerMeter) {
-    const corners = [];
-    for (let side = 0; side < NUT.sides; side++) {
-        const angle = (TAU * side) / NUT.sides;
-        corners.push(Math.cos(angle) * radius * pixelsPerMeter, Math.sin(angle) * radius * pixelsPerMeter);
-    }
-    graphics
-        .poly(corners)
-        .fill({ color: tintOf(...NUT.fill) })
-        .circle(0, 0, radius * NUT.hole * pixelsPerMeter)
-        .cut();
-    graphics.poly(corners).stroke({ width: NUT_OUTLINE_M * pixelsPerMeter, color: tintOf(...NUT.edge) });
-}
-
-/**
  * Íconos de los puntos de aparición, como nodos de PIXI que se arman una vez por entrada y por frame solo cambian de posición,
  * giro, color y visibilidad (`docs/design/04-fluidos.md` §4.2, `docs/design/07-sph.md` §7.4). Un punto de arma es un tubo
  * de ensayo de vidrio con el líquido del color del punto que sube y baja; su superficie y sus burbujas se mueven según el material (agua
- * que se agita, miel lenta, lava que brilla y burbujea, ácido que burbujea). El ítem de reparación es una tuerca con una llave
- * que gira y un halo verde. Los valores salen de `ITEM_ICON`. Los puntos inactivos (esperando reaparecer o dentro de una caja)
+ * que se agita, miel lenta, lava que brilla y burbujea, ácido que burbujea). El ítem de reparación es una llave inglesa
+ * que gira, con un halo verde. Los valores salen de `ITEM_ICON`. Los puntos inactivos (esperando reaparecer o dentro de una caja)
  * se ocultan, y cada nodo sigue la posición actual de su punto, que cambia cuando una caja se rompe en otro lugar. Las
  * entradas se reutilizan entre frames (Object Pool) y solo crecen cuando aparecen más puntos que nunca; cambiar el punto de
  * una entrada solo repinta los colores. No importa sistemas del juego: la raíz de composición le pasa los datos planos de cada punto, con la clave y el color de su líquido, y el tiempo de animación entra en `update`.
@@ -174,8 +144,8 @@ export class PickupView {
     }
 
     /**
-     * Entrada del pool en `index`: la crea con todas sus partes (tubo con líquido, crestas, burbujas y vidrio; halo,
-     * tuerca y llave) la primera vez; `build` decide cuáles se ven.
+     * Entrada del pool en `index`: la crea con todas sus partes (tubo con líquido, crestas, burbujas y vidrio; halo
+     * y llave) la primera vez; `build` decide cuáles se ven.
      * @param {number} index
      */
     entryAt(index) {
@@ -194,17 +164,15 @@ export class PickupView {
             node.addChild(repair);
             const halo = new PIXI.Graphics();
             repair.addChild(halo);
-            const nut = new PIXI.Graphics();
-            repair.addChild(nut);
             const wrench = new PIXI.Graphics();
             repair.addChild(wrench);
-            this.entries[index] = { node, tube, liquid, crests, bubbles, glass, repair, halo, nut, wrench, point: null, drawable: false, material: null };
+            this.entries[index] = { node, tube, liquid, crests, bubbles, glass, repair, halo, wrench, point: null, drawable: false, material: null };
         }
         return this.entries[index];
     }
 
     /**
-     * Arma el ícono de `point` en la entrada: la tuerca con su llave y su halo para la reparación, o el tubo con el líquido
+     * Arma el ícono de `point` en la entrada: la llave con su halo para la reparación, o el tubo con el líquido
      * del color del punto. Un punto sin color o con un material sin animación de líquido no se dibuja.
      * @param {object} entry entrada del pool
      * @param {object} point punto de aparición
@@ -228,14 +196,12 @@ export class PickupView {
         this.buildTube(entry, point.color, material);
     }
 
-    /** Pinta la tuerca, la llave y el halo de la reparación y los muestra. */
+    /** Pinta la llave y el halo de la reparación y los muestra. */
     buildRepair(entry) {
-        const { nutRadius, wrenchLength, wrenchColor, wrenchOutlineColor, wrenchOutlineWidth, haloRadius, haloAlpha } = ITEM_ICON.repair;
+        const { wrenchLength, wrenchColor, wrenchOutlineColor, wrenchOutlineWidth, haloRadius, haloAlpha, haloColor } = ITEM_ICON.repair;
         const pixelsPerMeter = this.pixelsPerMeter;
         entry.repair.visible = true;
-        entry.halo.clear().circle(0, 0, haloRadius * pixelsPerMeter).fill({ color: tintOf(...NUT.edge), alpha: haloAlpha });
-        entry.nut.clear();
-        drawNut(entry.nut, nutRadius, pixelsPerMeter);
+        entry.halo.clear().circle(0, 0, haloRadius * pixelsPerMeter).fill({ color: tintOf(...haloColor), alpha: haloAlpha });
         entry.wrench.clear();
         drawWrench(entry.wrench, {
             length: wrenchLength,

@@ -106,7 +106,7 @@ test("el líquido toma el color del punto; la lava pulsa de brillo y burbujea, e
     });
 });
 
-test("la llave de la reparación da una vuelta cada 3 s, y la tuerca y el halo quedan quietos", () => {
+test("la llave de la reparación da una vuelta cada 3 s, y el halo queda quieto", () => {
     const { view } = newView();
     const points = [repairPoint];
     view.update(points, 0, 0);
@@ -116,7 +116,7 @@ test("la llave de la reparación da una vuelta cada 3 s, y la tuerca y el halo q
     view.update(points, 0, ITEM_ICON.repair.wrenchTurnPeriod);
     assert.ok(Math.abs(view.entries[0].wrench.rotation - FULL_TURN) < TOLERANCE, "una vuelta a los 3 s");
     assert.equal(ITEM_ICON.repair.wrenchTurnPeriod, 3);
-    assert.equal(view.entries[0].nut.rotation, 0);
+    assert.equal(view.entries[0].nut, undefined, "sin tuerca");
     assert.equal(view.entries[0].halo.rotation, 0);
 });
 
