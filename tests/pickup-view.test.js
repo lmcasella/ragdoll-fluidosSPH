@@ -1,5 +1,5 @@
 /**
- * Ítems sueltos animados (#358, docs/design/04-fluidos.md §4.2) con el `PIXI` falso: el frasco sube y baja, cada líquido mueve
+ * Ítems sueltos animados (#358, docs/design/04-fluidos.md §4.2) con el `PIXI` falso: el tubo sube y baja, cada líquido mueve
  * su superficie con su período, la lava pulsa y burbujea, el ácido burbujea y la llave de la reparación gira una vuelta cada 3 s.
  * Sin crear gráficos por frame.
  */
@@ -29,7 +29,7 @@ const colorOf = (fluid) => WEAPONS.find((weapon) => weapon.id === fluid).color;
 const liquidPoint = (fluid) => ({ x: 3, y: 4, kind: undefined, material: materialOf(fluid), color: colorOf(fluid), active: true });
 const repairPoint = { x: 5, y: 4, kind: "repair", material: null, color: null, active: true };
 
-/** Altura (m) de la cresta `index` del ítem de la entrada `entry`, sin el movimiento del frasco. */
+/** Altura (m) de la cresta `index` del ítem de la entrada `entry`, sin el movimiento del tubo. */
 const crestHeight = (entry, index) => entry.crests[index].position.y / PIXELS_PER_METER;
 
 /** Mínimo y máximo (m) que toma `read` sobre la primera entrada a lo largo de un período, con `samples` lecturas repartidas. */
@@ -45,17 +45,17 @@ function swing(view, points, read, period, samples = 200) {
     return { low, high };
 }
 
-test("el frasco sube y baja 0,08 m con período de 2 s", () => {
+test("el tubo sube y baja 0,08 m con período de 2 s", () => {
     const { view } = newView();
     const points = [liquidPoint(FLUID.WATER)];
-    const { low, high } = swing(view, points, (entry) => entry.bottle.position.y / PIXELS_PER_METER, ITEM_ICON.bob.period);
+    const { low, high } = swing(view, points, (entry) => entry.tube.position.y / PIXELS_PER_METER, ITEM_ICON.bob.period);
     assert.ok(Math.abs(high - ITEM_ICON.bob.amplitude) < 1e-3 && Math.abs(low + ITEM_ICON.bob.amplitude) < 1e-3);
     assert.equal(ITEM_ICON.bob.amplitude, 0.08);
     assert.equal(ITEM_ICON.bob.period, 2);
     view.update(points, 0, 0);
-    const start = view.entries[0].bottle.position.y;
+    const start = view.entries[0].tube.position.y;
     view.update(points, 0, ITEM_ICON.bob.period);
-    assert.ok(Math.abs(view.entries[0].bottle.position.y - start) < TOLERANCE, "se repite cada período");
+    assert.ok(Math.abs(view.entries[0].tube.position.y - start) < TOLERANCE, "se repite cada período");
 });
 
 test("la superficie se mueve con el período y la amplitud de cada material: agua rápida, miel lenta y chica", () => {
@@ -132,7 +132,26 @@ test("la animación no crea gráficos ni textos por frame y una entrada que pasa
     view.update([points[1], points[0]], 0, 0);
     assert.equal(pixi.Graphics.constructed, graphics, "al cambiar de punto no se crea nada");
     assert.equal(view.entries[0].repair.visible, true);
-    assert.equal(view.entries[0].bottle.visible, false);
-    assert.equal(view.entries[1].bottle.visible, true);
+    assert.equal(view.entries[0].tube.visible, false);
+    assert.equal(view.entries[1].tube.visible, true);
 });
 
+test("el tubo mide 0,17 m por 0,7 m y las crestas y burbujas quedan dentro del vidrio", () => {
+    const { view } = newView();
+    const { tube, liquid } = ITEM_ICON;
+    assert.equal(tube.width, 0.17);
+    assert.equal(tube.height, 0.7);
+    const points = [liquidPoint(FLUID.LAVA), liquidPoint(FLUID.ACID)];
+    for (let sample = 0; sample < WATCH_FRAMES; sample++) {
+        view.update(points, 0, sample * FRAME_SECONDS);
+        for (const entry of view.entries) {
+            for (const crest of entry.crests) {
+                const edge = Math.abs(crest.position.x) / PIXELS_PER_METER + liquid.crestRadius;
+                assert.ok(edge <= view.geometry.innerHalfWidth + TOLERANCE, "la cresta no se sale del vidrio");
+            }
+        }
+    }
+    for (const material of Object.values(liquid.materials)) {
+        if (material.bubbles) assert.ok(material.bubbles.radius < view.geometry.innerHalfWidth, "la burbuja entra en el tubo");
+    }
+});
