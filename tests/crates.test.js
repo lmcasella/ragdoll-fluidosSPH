@@ -13,7 +13,6 @@ const { FLUID, weaponById } = await import("../src/combat/weapons.js");
 const { LEVEL } = await import("../src/level/level.js");
 const { PICKUP_RESPAWN, REPAIR } = await import("../src/level/pickups.js");
 const { CRATE } = await import("../src/level/crates.js");
-const { MELEE } = await import("../src/combat/melee.js");
 
 const FRAMES_PER_SECOND = 60;
 const REST_SPEED = 0.05;

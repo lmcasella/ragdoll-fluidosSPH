@@ -6,6 +6,9 @@ import { createFakeAudioContext } from "../helpers/fake-audio.js";
 
 const { GameAudio, SOUNDS, MUSIC, AUDIO } = await import("../../src/audio/audio.js");
 const { LEVEL } = await import("../../src/level/level.js");
+const { CRATE } = await import("../../src/level/crates.js");
+
+const FRAMES_PER_SECOND = 60;
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 const name = (url) => url.match(/\/([^/]+)\.ogg$/)[1];
@@ -144,7 +147,7 @@ test("recoger un arma de un punto del mapa suena pickup", async () => {
     await unlock(game);
     const point = game.state.pickups.points.find((p) => p.weapon === 2);
     game.state.crates.enqueueDamage(point.crate, Infinity);
-    game.frames(2);
+    game.frames(Math.ceil(CRATE.itemPickupDelay * FRAMES_PER_SECOND) + 2);
     place(game, 0, point.x, point.y);
     game.frames(5);
     const events = fake.plays.map((p) => eventOf(p.buffer.url));
