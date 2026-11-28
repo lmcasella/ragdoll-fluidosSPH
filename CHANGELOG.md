@@ -5,6 +5,11 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ## [Unreleased]
 
+## [0.54.3] - 2026-11-28
+
+### Changed
+- Lo que está en `dev` se publica en `/dev` (https://lmcasella.github.io/ragdoll-fluidosSPH/dev/) cada vez que se mergea algo ahí, sin release ni tag; la raíz sigue mostrando el último release de `main` (#394).
+
 ## [0.54.2] - 2026-11-25
 
 ### Changed
