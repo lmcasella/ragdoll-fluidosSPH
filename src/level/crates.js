@@ -8,20 +8,12 @@ import { normalize, rotateLocalToWorld } from "../core/math/vector2.js";
 /** Cantidad de enteros de 32 bits sin signo: lleva un azar en [0, 1) a una semilla. */
 const UINT32_RANGE = 2 ** 32;
 
-/** Golpes simples de `MELEE` que rompen una caja. */
-const BREAKING_HITS = 2;
-
-/** Daño de los primeros `BREAKING_HITS` golpes del combo de `MELEE`. */
-const TWO_HITS_DAMAGE = MELEE.combo.sequence
-    .slice(0, BREAKING_HITS)
-    .reduce((total, attackName) => total + MELEE.attacks[attackName].damage, 0);
-
 /**
  * Cajas de madera que encierran los ítems del mapa (`docs/design/04-fluidos.md` §4.2). Distancias en m, masas en kg, tiempos
  * en s, velocidades en m/s.
  * - `side` y `mass`: lado de la caja y masa de la rebanada 2D (la densidad sale de `mass / side²`, en kg/m²); `friction`:
  *   fricción de la caja y de sus pedazos, adimensional;
- * - `strength`: resistencia, igual al daño de los dos primeros golpes del combo melee; la gastan el daño de los golpes, los choques por encima de `impactSpeed` (`impactDamage` por
+ * - `strength`: resistencia, igual al daño del primer golpe del combo melee (un golpe simple la rompe); la gastan el daño de los golpes, los choques por encima de `impactSpeed` (`impactDamage` por
  *   m/s sobre ese umbral) y cada partícula de los líquidos de `damagingFluids` que la toca (`particleDamage`);
  * - `pieceLayout`: un pedazo por entrada `{ x, y }`, la posición de su centro respecto del centro de la caja en lados de
  *   caja (las cuatro tablas horizontales apiladas); `pieceSize` es su ancho y su alto en lados de caja; sale a
@@ -36,7 +28,7 @@ export const CRATE = {
     side: 0.7,
     mass: 20,
     friction: 0.6,
-    strength: TWO_HITS_DAMAGE,
+    strength: MELEE.attacks[MELEE.combo.sequence[0]].damage,
     impactSpeed: 8,
     impactDamage: 2,
     particleDamage: 0.1,

@@ -39,8 +39,12 @@ import { fallTime } from "../core/physics/formulas.js";
  * - `highBonus`: puntaje extra por una plataforma más alta que el rival; `hopCost`: costo por salto de ruta;
  *   `replan`: cada cuánto reelige destino;
  * - `pickupReach`: por un arma que no tiene o con el tanque vacío, aristas máximas de la ruta hasta un punto de aparición para ir a buscarlo;
+ * - `pickupBelow`: en Infinito, cuánto (m) por debajo de su plataforma puede estar un ítem para que vaya a buscarlo;
+ * - `breakableProbeHeight`: altura (m) sobre el tope de una plataforma rompible hasta la que, sin apoyo, los pies cuentan como apoyados en ella para huir si se agrieta;
  * - `crateRange`: distancia horizontal (m) al centro de la caja de un ítem a la que deja de acercarse y la golpea;
+ * - `crateGiveUp`: segundos golpeando una caja sin romperla tras los que la abandona y sigue con otra cosa;
  * - `crateStandHeight`: altura (m) sobre el centro de una caja hasta la que los pies cuentan como parado encima de ella (y a `crateRange` en horizontal): el bot se baja por el costado en vez de quedarse sobre la caja;
+ * - `offRivalCenterTolerance`: distancia horizontal (m) al centro de su destino a la que, parado sobre el cuerpo del rival, deja de acercarse y se aleja del torso del rival;
  * - `crateClearance`: distancia horizontal (m) al centro de una caja apoyada en la plataforma a la que elige el punto de despegue o de aterrizaje de un salto;
  * - `repairHp`: con menos salud que esto busca también el ítem de reparación (con `pickupReach` aristas o menos);
  * - `burst` y `burstCooldown`: el bot dispara en ráfagas de `burst` s separadas por `burstCooldown` s, sin dejar de moverse;
@@ -75,8 +79,12 @@ export const BOT = {
     hopCost: 0.3,
     replan: 0.5,
     pickupReach: 3,
+    pickupBelow: 0.5,
+    breakableProbeHeight: 0.3,
     crateRange: 0.9,
+    crateGiveUp: 3,
     crateStandHeight: 0.5,
+    offRivalCenterTolerance: 0.3,
     crateClearance: 0.9,
     repairHp: 40,
     burst: 0.5,
@@ -345,6 +353,7 @@ export class Bot {
         this.foeNode = null;
         this.refuge = null;
         this.flee = null;
+        this.fledInAir = false;
         this.threat = null;
         this.threatAt = 0;
         this.threatDelay = 0;
@@ -354,6 +363,8 @@ export class Bot {
         this.aimStamp = -Infinity;
         this.tankSeen = null;
         this.weaponTarget = null;
+        this.crateStrike = null;
+        this.abandonedCrate = null;
         this.burstUntil = -Infinity;
         this.burstReadyAt = -Infinity;
         this.hurtAt = -Infinity;
@@ -552,6 +563,17 @@ export class Bot {
             return;
         }
         if (mode === "air") {
+            if (me.grounded && v && this.supportOf(me) === null) {
+                this.stepOffRival(me, v.dx);
+                overlay();
+                return;
+            }
+            const probed = this.base === "safe" ? this.breakableUnderFoot(me) : null;
+            if (probed !== null && this.fleeBreakable(me, probed)) {
+                this.fledInAir = true;
+                overlay();
+                return;
+            }
             this.fly(me, v);
             overlay();
             return;
@@ -652,6 +674,7 @@ export class Bot {
             const x = me.torso.GetPosition().get_x();
             if (edgeInward(x, this.nav.nodes[cur], survival.edge.guard) !== 0) mode = "edge";
         }
+        if (!airborne) this.fledInAir = false;
         this.wasAir = airborne;
         this.mode = mode;
         return mode;
@@ -708,6 +731,22 @@ export class Bot {
         }
         const node = this.nearestNode(px, me.lowestPoint() - this.offsetY);
         if (node !== null) this.walk(signOrOne((node.minX + node.maxX) / 2 - px));
+    }
+
+    /**
+     * Parado sobre el cuerpo del rival (apoyado sin plataforma): camina hacia el centro de su destino (`committed`, o la
+     * plataforma más cercana a los pies) y, si ya está a menos de `offRivalCenterTolerance` de él, se aleja del torso del
+     * rival (`foeDx`, m, positivo si el rival está a su derecha). No salta.
+     */
+    stepOffRival(me, foeDx) {
+        const px = me.torso.GetPosition().get_x();
+        const node = this.committed !== null ? this.nav.nodes[this.committed] : this.nearestNode(px, me.lowestPoint() - this.offsetY);
+        if (node === null) {
+            this.walk(-signOrOne(foeDx));
+            return;
+        }
+        const toCenter = (node.minX + node.maxX) / 2 - px;
+        this.walk(Math.abs(toCenter) < this.config.offRivalCenterTolerance ? -signOrOne(foeDx) : signOrOne(toCenter));
     }
 
     /** Modo `air`: corrige el vuelo hacia el destino y golpea al rival de abajo solo si el aterrizaje es seguro. */
@@ -777,7 +816,7 @@ export class Bot {
      */
     move(game, me, foe, cur, foeNode, foeTop, adx, dx, dy, dir, now) {
         if (this.evade(me, cur, dir, now)) return;
-        if (this.seekPickup(me, cur, game.pickups ?? [])) return;
+        if (this.seekPickup(me, cur, game.pickups ?? [], now, game.climbing === true)) return;
         if (foeTop < this.minTop) {
             this.navigate(me, cur, this.highest(cur));
             return;
@@ -1022,17 +1061,21 @@ export class Bot {
      * Busca un arma que no tiene o cuyo tanque está vacío (puntos de arma), o con salud menor que `repairHp` (puntos de
      * reparación): va al punto de aparición más barato de la ruta cuyo nodo esté sobre la línea segura y a `pickupReach`
      * aristas o menos. Un punto con caja (`point.crate`) cuenta por la posición actual de la caja, la rompe para sacar el
-     * ítem y se descarta si queda fuera de ese alcance (o no está sobre una plataforma). Devuelve verdadero si usó el frame.
+     * ítem y se descarta si queda fuera de ese alcance (o no está sobre una plataforma). Solo se llama en el modo `safe`; con
+     * `climbing` (Infinito) solo busca si el arma equipada tiene el tanque vacío (o no tiene arma de líquido), y
+     * descarta los ítems más de `pickupBelow` m por debajo del tope de apoyo, para no bajar hacia el agua. Devuelve verdadero si usó el frame.
      */
-    seekPickup(me, cur, points) {
+    seekPickup(me, cur, points, now, climbing = false) {
         const wantsRepair = me.hp < this.config.repairHp;
         const wantsWeapon = (weapon) => !((me.tanks.get(weapon) ?? 0) > 0);
         if (cur === null) return false;
+        if (climbing && (me.tanks.get(me.weapon) ?? 0) > 0) return false;
         let search = null;
         let best = null;
         let lower = null;
         for (const point of points) {
             const crate = point.crate ?? null;
+            if (crate !== null && crate === this.abandonedCrate) continue;
             if (!(point.active || crate) || !(point.kind === "repair" ? wantsRepair : wantsWeapon(point.weapon))) continue;
             search ??= this.search(cur);
             const { dist, parent } = search;
@@ -1041,6 +1084,7 @@ export class Bot {
             let hops = 0;
             for (let n = node; parent[n] !== -1; n = parent[n]) hops++;
             if (hops > this.config.pickupReach) continue;
+            if (climbing && this.nav.nodes[node].top < this.nav.nodes[cur].top - this.config.pickupBelow) continue;
             const isLower = this.nav.nodes[node].top < this.nav.nodes[cur].top - GEOMETRY_TOLERANCE;
             const slot = isLower ? lower : best;
             if (slot === null || dist[node] < slot.cost) {
@@ -1052,7 +1096,7 @@ export class Bot {
         best ??= lower;
         if (best === null) return false;
         if (best.node !== cur) this.navigate(me, cur, best.node);
-        else if (best.point.crate) this.breakCrate(me, cur, best.point.crate);
+        else if (best.point.crate) this.breakCrate(me, cur, best.point.crate, now);
         else this.walkWithin(cur, me.torso.GetPosition().get_x(), best.point.x);
         return true;
     }
@@ -1060,8 +1104,9 @@ export class Bot {
     /**
      * Rompe a golpes la caja de un ítem sobre la plataforma `cur`: si está parado encima de ella se baja por el costado; si no,
      * camina hacia ella hasta quedar a `crateRange` m en horizontal, apunta a su centro y golpea (un golpe por pulsación) mientras mire hacia ella.
+     * Con `crateGiveUp` s de golpes sin romperla la abandona (`givenUpOn`). `now` es el reloj de simulación, s.
      */
-    breakCrate(me, cur, crate) {
+    breakCrate(me, cur, crate, now) {
         const position = me.torso.GetPosition();
         const dx = crate.x - position.get_x();
         const dy = crate.y - position.get_y();
@@ -1074,7 +1119,22 @@ export class Bot {
             return;
         }
         this.aim(dx, dy);
+        if (this.givenUpOn(crate, now)) return;
         if (me.grounded && Math.sign(dx) === me.side) this.pulse(PAD.punch);
+    }
+
+    /**
+     * Lleva la cuenta de cuánto hace que golpea `crate` y, pasados `crateGiveUp` s sin romperla, la abandona (`abandonedCrate`)
+     * para que `seekPickup` la salte. Si pasaron más de `crateGiveUp` s desde el último golpe, la cuenta empieza de nuevo.
+     */
+    givenUpOn(crate, now) {
+        const lastStrike = this.crateStrike;
+        if (lastStrike === null || lastStrike.crate !== crate || now - lastStrike.lastAt > this.config.crateGiveUp) this.crateStrike = { crate, since: now, lastAt: now };
+        else lastStrike.lastAt = now;
+        if (now - this.crateStrike.since < this.config.crateGiveUp) return false;
+        this.abandonedCrate = crate;
+        this.crateStrike = null;
+        return true;
     }
 
     /**
@@ -1263,6 +1323,22 @@ export class Bot {
         this.nav.nodes.forEach((n, i) => {
             if (n.solid?.broken || x < n.minX - slack || x > n.maxX + slack || Math.abs(low - n.top) > 0.35) return;
             if (best === null || n.top > this.nav.nodes[best].top) best = i;
+        });
+        return best;
+    }
+
+    /**
+     * Nodo de la plataforma rompible bajo los pies del robot en el aire: los pies dentro de su ancho y de 0 a
+     * `breakableProbeHeight` m sobre su tope. Sirve para que huya de una grieta que empezó después de despegar; `null` si no hay.
+     */
+    breakableUnderFoot(me) {
+        const x = me.torso.GetPosition().get_x();
+        const height = me.lowestPoint() - this.offsetY;
+        let best = null;
+        this.nav.nodes.forEach((node, index) => {
+            const above = height - node.top;
+            if (!node.solid?.breakable || node.solid.broken || x < node.minX || x > node.maxX || above < 0 || above > this.config.breakableProbeHeight) return;
+            if (best === null || node.top > this.nav.nodes[best].top) best = index;
         });
         return best;
     }

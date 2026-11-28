@@ -13,7 +13,6 @@ const { FLUID, weaponById } = await import("../src/combat/weapons.js");
 const { LEVEL } = await import("../src/level/level.js");
 const { PICKUP_RESPAWN, REPAIR } = await import("../src/level/pickups.js");
 const { CRATE } = await import("../src/level/crates.js");
-const { MELEE } = await import("../src/combat/melee.js");
 
 const FRAMES_PER_SECOND = 60;
 const REST_SPEED = 0.05;
@@ -100,18 +99,12 @@ test("al empezar la ronda cada punto tiene su caja: cae, queda en reposo en meno
     assert.equal(acid.active, false);
 });
 
-test("los golpes de un jugador rompen la caja con el daño de la tabla de melee: quedan 4 pedazos que duran 1,5 s y el ítem se recoge donde estaba la caja", async () => {
+test("un golpe simple de un jugador rompe la caja: quedan 4 pedazos que duran 1,5 s y el ítem se recoge donde estaba la caja", async () => {
     const game = await start();
     const { crates, players } = game.state;
     const lava = pointOf(game, FLUID.LAVA, 0);
     const crate = lava.crate;
     standLeftOf(game, crate, 1.2);
-    game.setPad(0, { buttons: [BUTTON.B], axes: AIM_RIGHT });
-    game.frame();
-    game.setPad(0, { axes: AIM_RIGHT });
-    game.frames(30);
-    assert.equal(crate.damage, MELEE.attacks.combo1.damage, "el primer golpe gasta el daño del golpe");
-    assert.ok(crate.wear > 0 && crate.wear < 1);
     const broke = punchUntilBroken(game, lava);
     assert.notEqual(broke, null, "la caja se rompe a golpes");
     const brokenX = crate.x;
@@ -223,8 +216,8 @@ test("una caja que cae de muy alto se daña por el choque, y de más alto todav�
         crate.body.SetAwake(true);
         game.frames(3 * FRAMES_PER_SECOND);
     };
-    dropFrom(12);
-    console.log(`caída de 12 m: daño ${crate.damage.toFixed(1)} de ${CRATE.strength}`);
+    dropFrom(6);
+    console.log(`caída de 6 m: daño ${crate.damage.toFixed(1)} de ${CRATE.strength}`);
     assert.ok(crate.damage > 0 && crate.damage < CRATE.strength, "se daña pero aguanta");
     assert.equal(lava.crate, crate);
     dropFrom(25);

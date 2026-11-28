@@ -100,7 +100,7 @@ test("S4: apoyado y libre sin moverse ni saltar, como mucho 0,5 s seguidos en cl
     assert.deepEqual(failures, []);
 });
 
-test("S5: al menos el 95 % de los saltos de ruta en safe y climb aterriza en la plataforma elegida o más arriba", { timeout: 1800000 }, async () => {
+test("S5: al menos el 95 % de los saltos de ruta en safe y climb aterriza en la plataforma elegida o más arriba (sin contar los vuelos donde huyó en el aire de una plataforma que se agrieta)", { timeout: 1800000 }, async () => {
     let total = 0;
     let ok = 0;
     for (const run of [...fights, ...solos]) {
