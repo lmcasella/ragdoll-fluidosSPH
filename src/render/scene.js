@@ -6,9 +6,9 @@ import { LightMapPass } from "./lightMapPass.js";
  * y `docs/design/12-decisiones.md`. Debajo de `world` va `backgroundLayer`, el fondo con parallax (`docs/design/13-arte.md`
  * §13.1): queda fuera de `world` porque cada una de sus capas tiene su propia posición y zoom. Orden de abajo a arriba,
  * todo dentro de `world` (una sola cámara): nivel (con cajas), robots (`ragdollLayer`, con la Y invertida porque
- * RagImporter espera la Y hacia abajo), chispas y burbujas, capas de
- * fluido por material, agua (debajo de ella quedan las partículas, que el agua refracta) y capa superpuesta (recogibles, mira, golpes, rueda y capas de debug del mundo), que se dibujan
- * encima del agua y de los robots. Solo el nivel (plataformas, terreno y cajas) tapa la luz: `renderLightMap` dibuja con
+ * RagImporter espera la Y hacia abajo), chispas y burbujas, ítems sueltos (`pickupLayer`, encima de los robots y debajo
+ * del agua, que los tapa y refracta), capas de fluido por material, agua (debajo de ella quedan las partículas, que el agua
+ * refracta) y capa superpuesta (mira, golpes, rueda y capas de debug del mundo), que se dibujan encima del agua y de los robots. Solo el nivel (plataformas, terreno y cajas) tapa la luz: `renderLightMap` dibuja con
  * él el mapa de oclusión y el de luz antes de cada frame (`lightMapPass.js`); los robots y los líquidos no la tapan. El HUD, los menús y el panel de debug son HTML
  * (`docs/design/18-interfaz.md`): el juego tiene un solo canvas.
  */
@@ -25,10 +25,19 @@ export class Scene {
         this.ragdollLayer = new PIXI.Container();
         this.ragdollLayer.scale.y = -1;
         this.effectsLayer = new PIXI.Container();
+        this.pickupLayer = new PIXI.Container();
         this.waterLayer = new PIXI.Container();
         this.fluidParent = new PIXI.Container();
         this.overlayLayer = new PIXI.Container();
-        this.world.addChild(this.levelLayer, this.ragdollLayer, this.effectsLayer, this.fluidParent, this.waterLayer, this.overlayLayer);
+        this.world.addChild(
+            this.levelLayer,
+            this.ragdollLayer,
+            this.effectsLayer,
+            this.pickupLayer,
+            this.fluidParent,
+            this.waterLayer,
+            this.overlayLayer,
+        );
         this.lightMapPass = new LightMapPass({ world: this.world, casters: [this.levelLayer] });
     }
 

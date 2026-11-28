@@ -363,7 +363,7 @@ const buoyancy = new Buoyancy(water, MATERIALS, { splash: { store, seed: Number.
 buoyancy.register(players);
 const debug = new Debug();
 const overlayOptions = { parent: scene.overlayLayer, pixelsPerMeter: PIXELS_PER_METER };
-const pickupView = new PickupView(overlayOptions);
+const pickupView = new PickupView({ parent: scene.pickupLayer, pixelsPerMeter: PIXELS_PER_METER });
 const crateView = new CrateView({
     levelParent: scene.levelLayer,
     ...overlayOptions,

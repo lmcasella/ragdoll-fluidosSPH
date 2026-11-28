@@ -30,6 +30,7 @@ function worldOrder(scene) {
         [scene.levelLayer, "level"],
         [scene.ragdollLayer, "ragdoll"],
         [scene.effectsLayer, "effects"],
+        [scene.pickupLayer, "pickups"],
         [scene.waterLayer, "water"],
         [scene.fluidParent, "fluid"],
         [scene.overlayLayer, "overlay"],
@@ -37,7 +38,7 @@ function worldOrder(scene) {
     return scene.world.children.map((child) => names.get(child));
 }
 
-const WORLD_ORDER = ["level", "ragdoll", "effects", "fluid", "water", "overlay"];
+const WORLD_ORDER = ["level", "ragdoll", "effects", "pickups", "fluid", "water", "overlay"];
 
 /** #53: la mira, los golpes y el debug se dibujan por encima de las partículas, y estas por encima del nivel y los robots y debajo del agua del nivel, que las refracta. */
 test("de abajo a arriba: nivel, robots, fluidos, agua y capa superpuesta", async () => {
@@ -62,11 +63,17 @@ test("la mira y los golpes se dibujan en gráficos de la capa superpuesta, no en
     assert.ok(order.indexOf(weaponWheelView.wheels[0].node) > order.indexOf(hitEffectsView.graphics), "la rueda de armas va después de la mira y los golpes");
 });
 
-test("la capa superpuesta apila recogibles, miras, golpes, debug y rueda de armas, en ese orden", async () => {
+test("los ítems sueltos van en su capa, debajo del agua que los refracta", async () => {
     const game = await loadGame();
-    const { scene, pickupView, crateView, aimLaserView, hitEffectsView, debugView, weaponWheelView } = game.state;
+    const { scene, pickupView } = game.state;
+    assert.equal(pickupView.container.parent, scene.pickupLayer);
+    assert.deepEqual(scene.pickupLayer.children, [pickupView.container]);
+});
+
+test("la capa superpuesta apila miras, golpes, debug y rueda de armas, en ese orden", async () => {
+    const game = await loadGame();
+    const { scene, aimLaserView, hitEffectsView, debugView, weaponWheelView } = game.state;
     const expected = [
-        pickupView.container,
         ...aimLaserView.graphics,
         hitEffectsView.graphics,
         debugView.pointsGraphics,
