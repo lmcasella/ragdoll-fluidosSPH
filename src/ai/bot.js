@@ -40,6 +40,7 @@ import { fallTime } from "../core/physics/formulas.js";
  *   `replan`: cada cuánto reelige destino;
  * - `pickupReach`: por un arma que no tiene o con el tanque vacío, aristas máximas de la ruta hasta un punto de aparición para ir a buscarlo;
  * - `pickupBelow`: en Infinito, cuánto (m) por debajo de su plataforma puede estar un ítem para que vaya a buscarlo;
+ * - `breakableProbeHeight`: altura (m) sobre el tope de una plataforma rompible hasta la que, sin apoyo, los pies cuentan como apoyados en ella para huir si se agrieta;
  * - `crateRange`: distancia horizontal (m) al centro de la caja de un ítem a la que deja de acercarse y la golpea;
  * - `crateGiveUp`: segundos golpeando una caja sin romperla tras los que la abandona y sigue con otra cosa;
  * - `crateStandHeight`: altura (m) sobre el centro de una caja hasta la que los pies cuentan como parado encima de ella (y a `crateRange` en horizontal): el bot se baja por el costado en vez de quedarse sobre la caja;
@@ -78,6 +79,7 @@ export const BOT = {
     replan: 0.5,
     pickupReach: 3,
     pickupBelow: 0.5,
+    breakableProbeHeight: 0.3,
     crateRange: 0.9,
     crateGiveUp: 3,
     crateStandHeight: 0.5,
@@ -558,6 +560,11 @@ export class Bot {
             return;
         }
         if (mode === "air") {
+            const probed = this.base === "safe" ? this.breakableUnderFoot(me) : null;
+            if (probed !== null && this.fleeBreakable(me, probed)) {
+                overlay();
+                return;
+            }
             this.fly(me, v);
             overlay();
             return;
@@ -1029,13 +1036,14 @@ export class Bot {
      * reparación): va al punto de aparición más barato de la ruta cuyo nodo esté sobre la línea segura y a `pickupReach`
      * aristas o menos. Un punto con caja (`point.crate`) cuenta por la posición actual de la caja, la rompe para sacar el
      * ítem y se descarta si queda fuera de ese alcance (o no está sobre una plataforma). Solo se llama en el modo `safe`; con
-     * `climbing` (Infinito) también descarta los ítems más de `pickupBelow` m por debajo del tope de apoyo, para no bajar hacia
-     * el agua. Devuelve verdadero si usó el frame.
+     * `climbing` (Infinito) solo busca si el arma equipada tiene el tanque vacío (o no tiene arma de líquido), y
+     * descarta los ítems más de `pickupBelow` m por debajo del tope de apoyo, para no bajar hacia el agua. Devuelve verdadero si usó el frame.
      */
     seekPickup(me, cur, points, now, climbing = false) {
         const wantsRepair = me.hp < this.config.repairHp;
         const wantsWeapon = (weapon) => !((me.tanks.get(weapon) ?? 0) > 0);
         if (cur === null) return false;
+        if (climbing && (me.tanks.get(me.weapon) ?? 0) > 0) return false;
         let search = null;
         let best = null;
         let lower = null;
@@ -1288,6 +1296,22 @@ export class Bot {
         let best = null;
         this.nav.nodes.forEach((n, i) => {
             if (n.solid?.broken || x < n.minX - slack || x > n.maxX + slack || Math.abs(low - n.top) > 0.35) return;
+            if (best === null || n.top > this.nav.nodes[best].top) best = i;
+        });
+        return best;
+    }
+
+    /**
+     * Nodo de la plataforma rompible bajo los pies del robot en el aire: los pies dentro de su ancho y de 0 a
+     * `breakableProbeHeight` m sobre su tope. Sirve para que huya de una grieta que empezó después de despegar; `null` si no hay.
+     */
+    breakableUnderFoot(me) {
+        const x = me.torso.GetPosition().get_x();
+        const height = me.lowestPoint() - this.offsetY;
+        let best = null;
+        this.nav.nodes.forEach((n, i) => {
+            const above = height - n.top;
+            if (!n.solid?.breakable || n.solid.broken || x < n.minX || x > n.maxX || above < 0 || above > this.config.breakableProbeHeight) return;
             if (best === null || n.top > this.nav.nodes[best].top) best = i;
         });
         return best;
