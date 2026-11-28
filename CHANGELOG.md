@@ -52,6 +52,7 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ### Fixed
 - El bot ya no se queda golpeando para siempre una caja de ítem que no logra romper: apunta a la caja como un jugador con el stick derecho, la rompe con un golpe, y si lleva 3 s golpeándola sin romperla la abandona. Después de romperla va por el ítem, lo recoge y lo usa contra el rival (#358).
+- En el mapa Infinito el bot no baja a buscar cajas ni ítems que están más de 0,5 m por debajo de su plataforma, para no acercarse al agua (#358).
 
 ## [0.54.3] - 2026-11-28
 
