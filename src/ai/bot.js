@@ -44,6 +44,7 @@ import { fallTime } from "../core/physics/formulas.js";
  * - `crateRange`: distancia horizontal (m) al centro de la caja de un ítem a la que deja de acercarse y la golpea;
  * - `crateGiveUp`: segundos golpeando una caja sin romperla tras los que la abandona y sigue con otra cosa;
  * - `crateStandHeight`: altura (m) sobre el centro de una caja hasta la que los pies cuentan como parado encima de ella (y a `crateRange` en horizontal): el bot se baja por el costado en vez de quedarse sobre la caja;
+ * - `offRivalCenterTolerance`: distancia horizontal (m) al centro de su destino a la que, parado sobre el cuerpo del rival, deja de acercarse y se aleja del torso del rival;
  * - `crateClearance`: distancia horizontal (m) al centro de una caja apoyada en la plataforma a la que elige el punto de despegue o de aterrizaje de un salto;
  * - `repairHp`: con menos salud que esto busca también el ítem de reparación (con `pickupReach` aristas o menos);
  * - `burst` y `burstCooldown`: el bot dispara en ráfagas de `burst` s separadas por `burstCooldown` s, sin dejar de moverse;
@@ -83,6 +84,7 @@ export const BOT = {
     crateRange: 0.9,
     crateGiveUp: 3,
     crateStandHeight: 0.5,
+    offRivalCenterTolerance: 0.3,
     crateClearance: 0.9,
     repairHp: 40,
     burst: 0.5,
@@ -351,6 +353,7 @@ export class Bot {
         this.foeNode = null;
         this.refuge = null;
         this.flee = null;
+        this.fledInAir = false;
         this.threat = null;
         this.threatAt = 0;
         this.threatDelay = 0;
@@ -560,8 +563,14 @@ export class Bot {
             return;
         }
         if (mode === "air") {
+            if (me.grounded && v && this.supportOf(me) === null) {
+                this.stepOffRival(me, v.dx);
+                overlay();
+                return;
+            }
             const probed = this.base === "safe" ? this.breakableUnderFoot(me) : null;
             if (probed !== null && this.fleeBreakable(me, probed)) {
+                this.fledInAir = true;
                 overlay();
                 return;
             }
@@ -665,6 +674,7 @@ export class Bot {
             const x = me.torso.GetPosition().get_x();
             if (edgeInward(x, this.nav.nodes[cur], survival.edge.guard) !== 0) mode = "edge";
         }
+        if (!airborne) this.fledInAir = false;
         this.wasAir = airborne;
         this.mode = mode;
         return mode;
@@ -721,6 +731,22 @@ export class Bot {
         }
         const node = this.nearestNode(px, me.lowestPoint() - this.offsetY);
         if (node !== null) this.walk(signOrOne((node.minX + node.maxX) / 2 - px));
+    }
+
+    /**
+     * Parado sobre el cuerpo del rival (apoyado sin plataforma): camina hacia el centro de su destino (`committed`, o la
+     * plataforma más cercana a los pies) y, si ya está a menos de `offRivalCenterTolerance` de él, se aleja del torso del
+     * rival (`foeDx`, m, positivo si el rival está a su derecha). No salta.
+     */
+    stepOffRival(me, foeDx) {
+        const px = me.torso.GetPosition().get_x();
+        const node = this.committed !== null ? this.nav.nodes[this.committed] : this.nearestNode(px, me.lowestPoint() - this.offsetY);
+        if (node === null) {
+            this.walk(-signOrOne(foeDx));
+            return;
+        }
+        const toCenter = (node.minX + node.maxX) / 2 - px;
+        this.walk(Math.abs(toCenter) < this.config.offRivalCenterTolerance ? -signOrOne(foeDx) : signOrOne(toCenter));
     }
 
     /** Modo `air`: corrige el vuelo hacia el destino y golpea al rival de abajo solo si el aterrizaje es seguro. */
