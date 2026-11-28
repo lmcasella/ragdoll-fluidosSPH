@@ -72,7 +72,8 @@ test("un recogible por punto de aparición: tubo de ensayo con el líquido del a
             assert.equal(entry.nut.fills.length, 1);
             assert.equal(entry.nut.strokes.length, 1);
             assert.equal(entry.nut.cuts, 1, "con el agujero recortado del relleno");
-            assert.equal(entry.wrench.polygons.length, 1, "la llave");
+            assert.equal(entry.wrench.polygons.length, 2, "la llave: relleno y contorno");
+            assert.equal(entry.wrench.strokes.length, 1, "con contorno claro");
             assert.equal(entry.halo.circles.length, 1, "el halo");
         } else {
             const weapon = WEAPONS.find((candidate) => candidate.id === point.weapon);

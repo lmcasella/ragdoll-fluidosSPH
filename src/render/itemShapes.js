@@ -61,8 +61,9 @@ export function drawDrop(graphics, { height, color, alpha, pixelsPerMeter }) {
  * @param {number} wrench.alpha opacidad, de 0 a 1
  * @param {number} wrench.pixelsPerMeter px por metro de la geometría
  * @param {number} [wrench.tilt] giro del dibujo, en rad
+ * @param {{color: number, width: number}} [wrench.outline] contorno del mismo polígono: color `0xRRGGBB` y grosor en m; sin él no se traza
  */
-export function drawWrench(graphics, { length, color, alpha, pixelsPerMeter, tilt = 0 }) {
+export function drawWrench(graphics, { length, color, alpha, pixelsPerMeter, tilt = 0, outline = null }) {
     const cosine = Math.cos(tilt);
     const sine = Math.sin(tilt);
     const points = [];
@@ -70,4 +71,5 @@ export function drawWrench(graphics, { length, color, alpha, pixelsPerMeter, til
         points.push((x * cosine - y * sine) * length * pixelsPerMeter, (x * sine + y * cosine) * length * pixelsPerMeter);
     }
     graphics.poly(points).fill({ color, alpha });
+    if (outline) graphics.poly(points).stroke({ width: outline.width * pixelsPerMeter, color: outline.color });
 }

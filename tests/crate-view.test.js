@@ -132,6 +132,7 @@ test("la marca de embalaje es una gota del color del arma o una llave para la re
     assert.deepEqual([drop.blendMode, wrench.blendMode], ["multiply", "multiply"], "tiñe la madera sin tapar la veta");
     assert.equal(wrench.polygons[0].length, ITEM_SHAPES.wrench.outline.length * 2);
     assert.deepEqual(wrench.fills, [{ color: tintOf(...NUT.edge), alpha: CRATE_STAMP.alpha }]);
+    assert.equal(wrench.strokes.length, 0, "la marca de embalaje no lleva contorno");
     const clears = [drop.clears, wrench.clears];
     for (let frame = 0; frame < WATCH_FRAMES; frame++) update(view, crates);
     assert.deepEqual([drop.clears, wrench.clears], clears, "no se vuelve a pintar");

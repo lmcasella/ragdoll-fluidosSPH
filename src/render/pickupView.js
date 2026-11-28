@@ -21,7 +21,8 @@ export const NUT = { sides: 6, hole: 0.4, fill: [190, 200, 210], edge: [80, 220,
  * - `liquid`: la superficie del líquido son `crestCount` crestas (círculos de `crestRadius`) que suben y bajan desfasadas; las
  *   burbujas se aclaran hacia el blanco `bubbleLighten` (de 0 a 1). `materials` da por material (la clave `material` del punto: `WATER`, `HONEY`, `LAVA` o `ACID`; el color sale del punto): `waveAmplitude` y `wavePeriod` de la superficie, y opcionalmente `glow` (el líquido oscurece hasta
  *   `depth`, de 0 a 1, y vuelve cada `period`) y `bubbles` (`count` burbujas de `radius` que suben cada `period`);
- * - `repair`: la tuerca de `nutRadius`, la llave de `wrenchLength` y `wrenchColor` que da una vuelta cada `wrenchTurnPeriod`, y
+ * - `repair`: la tuerca de `nutRadius`, la llave de `wrenchLength` y `wrenchColor` con un contorno claro (`wrenchOutlineColor`, de
+ *   `wrenchOutlineWidth` m) que da una vuelta cada `wrenchTurnPeriod`, y
  *   el halo de `haloRadius`, `haloAlpha` y el color `NUT.edge`.
  */
 export const ITEM_ICON = {
@@ -49,7 +50,7 @@ export const ITEM_ICON = {
             ACID: { wavePeriod: 1, waveAmplitude: 0.04, bubbles: { count: 4, period: 1.1, radius: 0.025 } },
         },
     },
-    repair: { nutRadius: 0.3, wrenchLength: 0.75, wrenchColor: [60, 80, 110], wrenchTurnPeriod: 3, haloRadius: 0.5, haloAlpha: 0.3 },
+    repair: { nutRadius: 0.3, wrenchLength: 0.75, wrenchColor: [95, 120, 160], wrenchOutlineColor: [230, 240, 255], wrenchOutlineWidth: 0.035, wrenchTurnPeriod: 3, haloRadius: 0.5, haloAlpha: 0.3 },
 };
 
 /** Mayor cantidad de burbujas que lleva un material de `ITEM_ICON.liquid.materials`: las que se crean por ítem. */
@@ -229,14 +230,20 @@ export class PickupView {
 
     /** Pinta la tuerca, la llave y el halo de la reparación y los muestra. */
     buildRepair(entry) {
-        const { nutRadius, wrenchLength, wrenchColor, haloRadius, haloAlpha } = ITEM_ICON.repair;
+        const { nutRadius, wrenchLength, wrenchColor, wrenchOutlineColor, wrenchOutlineWidth, haloRadius, haloAlpha } = ITEM_ICON.repair;
         const pixelsPerMeter = this.pixelsPerMeter;
         entry.repair.visible = true;
         entry.halo.clear().circle(0, 0, haloRadius * pixelsPerMeter).fill({ color: tintOf(...NUT.edge), alpha: haloAlpha });
         entry.nut.clear();
         drawNut(entry.nut, nutRadius, pixelsPerMeter);
         entry.wrench.clear();
-        drawWrench(entry.wrench, { length: wrenchLength, color: tintOf(...wrenchColor), alpha: 1, pixelsPerMeter });
+        drawWrench(entry.wrench, {
+            length: wrenchLength,
+            color: tintOf(...wrenchColor),
+            alpha: 1,
+            pixelsPerMeter,
+            outline: { color: tintOf(...wrenchOutlineColor), width: wrenchOutlineWidth },
+        });
     }
 
     /**
