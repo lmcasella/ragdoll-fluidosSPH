@@ -1309,10 +1309,10 @@ export class Bot {
         const x = me.torso.GetPosition().get_x();
         const height = me.lowestPoint() - this.offsetY;
         let best = null;
-        this.nav.nodes.forEach((n, i) => {
-            const above = height - n.top;
-            if (!n.solid?.breakable || n.solid.broken || x < n.minX || x > n.maxX || above < 0 || above > this.config.breakableProbeHeight) return;
-            if (best === null || n.top > this.nav.nodes[best].top) best = i;
+        this.nav.nodes.forEach((node, index) => {
+            const above = height - node.top;
+            if (!node.solid?.breakable || node.solid.broken || x < node.minX || x > node.maxX || above < 0 || above > this.config.breakableProbeHeight) return;
+            if (best === null || node.top > this.nav.nodes[best].top) best = index;
         });
         return best;
     }
