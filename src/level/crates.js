@@ -64,6 +64,10 @@ export const CRATE = {
  * lugar que lo aplica, rompe cajas (destruye el cuerpo, crea los pedazos y libera el ítem donde estaba la caja) y borra los
  * pedazos vencidos. Los datos planos de cada frame (`x`, `y`, `angle`, `wear`) los lee `src/render/crateView.js`.
  *
+ * Cada golpe o choque que gasta resistencia suma un evento `crateHit` y cada rotura uno `crateBreak` a `events`
+ * (`{ kind, key }`, con `key` el índice del punto de la caja en `Pickups`); `process` los agrega y la raíz de composición
+ * los consume y vacía después de los pasos. El daño de partículas de líquido no genera evento de golpe.
+ *
  * Los vectores y el constructor de fixtures se crean una vez y se liberan en `dispose`. Los cuerpos son del mundo: se
  * destruyen con `world.DestroyBody`, nunca con `Box2D.destroy`.
  */
@@ -102,6 +106,8 @@ export class Crates {
         /** Punteros de los cuerpos de los pedazos vivos. */
         this.pieceBodies = new Set();
         this.queue = [];
+        /** Eventos de sonido `{ kind, key }` del frame, que vacía quien los consume. */
+        this.events = [];
         if (!enabled) return;
         pickups.boxer = this;
         for (const point of pickups.points) this.box(point);
@@ -122,9 +128,14 @@ export class Crates {
         return this.pieceBodies.has(bodyPointer);
     }
 
-    /** Encola `amount` de daño para `crate`: lo aplica `process`. */
-    enqueueDamage(crate, amount) {
-        this.queue.push({ crate, amount });
+    /**
+     * Encola `amount` de daño para `crate`: lo aplica `process`.
+     * @param {object} crate
+     * @param {number} amount
+     * @param {boolean} [audible] si el daño suena como golpe; falso para el de las partículas, que son muchas por frame
+     */
+    enqueueDamage(crate, amount, audible = true) {
+        this.queue.push({ crate, amount, audible });
     }
 
     /**
@@ -149,7 +160,7 @@ export class Crates {
         if (!crate) return;
         const slot = this.store.slotAt(index);
         if (slot < 0 || this.store.alive[slot] === 0) return;
-        if (this.config.damagingFluids.includes(this.store.kind[slot])) this.enqueueDamage(crate, this.config.particleDamage);
+        if (this.config.damagingFluids.includes(this.store.kind[slot])) this.enqueueDamage(crate, this.config.particleDamage, false);
     }
 
     /**
@@ -207,6 +218,7 @@ export class Crates {
     /** Nueva ronda: destruye cajas y pedazos y encierra todos los ítems en cajas nuevas. */
     reset() {
         this.queue.length = 0;
+        this.events.length = 0;
         while (this.crates.length > 0) this.removeCrate(this.crates[this.crates.length - 1]);
         for (const piece of this.pieces) this.destroyPiece(piece);
         this.pieces.length = 0;
@@ -219,7 +231,10 @@ export class Crates {
      * @param {number} now reloj de simulación, en s
      */
     process(now) {
-        for (const { crate, amount } of this.queue) crate.damage += amount;
+        for (const { crate, amount, audible } of this.queue) {
+            crate.damage += amount;
+            if (audible && amount > 0) this.events.push({ kind: "crateHit", key: this.pickups.points.indexOf(crate.point) });
+        }
         this.queue.length = 0;
         for (let index = this.crates.length - 1; index >= 0; index--) {
             const crate = this.crates[index];
@@ -256,6 +271,7 @@ export class Crates {
         const surface = this.surfaceAt(x);
         const itemY = y < surface ? surface + this.config.itemSurfaceLift : y;
         const { point } = crate;
+        this.events.push({ kind: "crateBreak", key: this.pickups.points.indexOf(point) });
         this.removeCrate(crate);
         this.pickups.release(point, x, itemY - this.pickups.offsetY, now + this.config.itemPickupDelay);
     }
