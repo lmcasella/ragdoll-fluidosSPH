@@ -6,8 +6,9 @@ export const AUDIO = { music: 0.35, sfx: 0.8, fade: 1, rate: 0.05 };
 
 /**
  * Efectos por evento. `files` son las variantes (nombres de `audio/sfx/*.ogg` sin extensión): se elige una al azar sin
- * repetir la anterior. `volume` es la ganancia propia (0 a 1) y `cooldown` (opcional) los s mínimos entre dos
- * disparos del mismo evento para la misma clave (por ejemplo, el robot).
+ * repetir la anterior. `volume` es la ganancia propia (0 a 1), `pitch` (opcional, 1 por defecto) el multiplicador de
+ * `playbackRate` que vuelve más grave (menor que 1) o más agudo (mayor que 1) al efecto, y `cooldown` (opcional) los s
+ * mínimos entre dos disparos del mismo evento para la misma clave (por ejemplo, el robot o la caja).
  */
 export const SOUNDS = {
     hit: { files: ["hit_1", "hit_2", "hit_3"], volume: 1 },
@@ -20,6 +21,8 @@ export const SOUNDS = {
     pickup: { files: ["pickup_1", "pickup_2", "pickup_3", "pickup_4"], volume: 1 },
     repair: { files: ["pickup_5"], volume: 1 },
     roundEnd: { files: ["round_end"], volume: 1 },
+    crateHit: { files: ["block_1", "block_2", "block_3"], volume: 0.5, pitch: 0.75, cooldown: 0.1 },
+    crateBreak: { files: ["block_break_1", "block_break_2", "block_break_3"], volume: 0.8, pitch: 0.7 },
 };
 
 /** Volumen de los sonidos de interfaz respecto de los golpes: -6 dB (docs/design/18-interfaz.md §4). */
@@ -155,7 +158,7 @@ export class GameAudio {
         const context = this.context;
         const source = context.createBufferSource();
         source.buffer = this.buffers.get(url);
-        source.playbackRate.value = 1 + (this.random() * 2 - 1) * AUDIO.rate;
+        source.playbackRate.value = (row.pitch ?? 1) * (1 + (this.random() * 2 - 1) * AUDIO.rate);
         const gain = context.createGain();
         gain.gain.value = row.volume;
         source.connect(gain);
