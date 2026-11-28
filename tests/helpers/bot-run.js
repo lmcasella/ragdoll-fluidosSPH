@@ -6,7 +6,8 @@
  * - `idle`: por robot con bot, la racha más larga (s) apoyado y libre con el stick en 0 sin saltar, golpear ni bloquear,
  *   en modo `climb` y en `panic` o con menos de `PANIC_CLEARANCE` m de holgura;
  * - `jumps`: saltos de ruta (despegue apretando el salto con un destino elegido en `safe` o `climb`) y cuántos aterrizaron en
- *   la plataforma elegida o más arriba (se descartan los golpeados en el aire);
+ *   la plataforma elegida o más arriba (se descartan los golpeados en el aire y los vuelos donde el bot huyó en el aire de una
+ *   plataforma que se agrieta: es una retirada deliberada, no un salto de ruta);
  * - `unchosenFalls`: caídas a una plataforma más baja (sin salto, sin impulso hacia arriba y sin destino elegido), después de un golpe recibido apoyado, con el stick en 0 más de
  *   `STICK_ZERO` s desde que terminó el aturdimiento;
  * - `maxHeight`: la mayor altura local del torso de cada robot.
@@ -112,8 +113,9 @@ export async function runBots({ seed, difficulty = "normal", seconds = 120, bots
             }
             if (flight[k] !== null) {
                 if (lastHurt[k] >= flight[k].at) flight[k].hurt = true;
+                if (bot.fledInAir) flight[k].fled = true;
                 if (p.grounded && bot.cur !== null) {
-                    if (!flight[k].hurt) {
+                    if (!flight[k].hurt && !flight[k].fled) {
                         jumps.total++;
                         if (bot.supportTop >= flight[k].top - LAND_TOLERANCE) jumps.ok++;
                         else jumps.failures.push({ k, at: t, wanted: flight[k].top, got: bot.supportTop });
