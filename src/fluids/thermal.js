@@ -165,6 +165,7 @@ export class Thermal {
         const liquid = MATERIALS.water;
         const steam = MATERIALS.steam;
         this.boilingPoint = liquid.boilingPoint;
+        this.maxAcidFraction = MATERIALS.acid.species.H2SO4;
         this.eBoil = liquid.c * liquid.boilingPoint;
         this.eVapor = this.eBoil + liquid.latentVaporization;
         this.cVapor = steam.c;
@@ -413,6 +414,8 @@ export class Thermal {
      * Ebullición de las columnas: la que pasaría de 100 °C queda en 100 °C y el excedente (J) va a `water.boiled`;
      * cuando llega a `m_w L_v` y la columna está a 100 °C, pierde `A_p` de volumen y `m_w e_l` de energía (con su
      * velocidad) y se crea un `STEAM` con `e_v` sobre la superficie. Una por columna y por paso, hasta el tope.
+     * Si al perder ese volumen el ácido de la columna superaría `w_a`, no emite y el excedente espera en `boiled`
+     * (docs/design/14-agua.md §14.8).
      */
     boilColumns() {
         const { water, stats } = this;
@@ -435,6 +438,7 @@ export class Thermal {
             const eColumn = saturated ? this.eBoil : E[i] / (SIGMA_W * hh);
             const cost = saturated ? batch : mass * (this.eVapor - eColumn);
             if (boiled[i] < cost || this.steamCount >= THERMAL.maxSteam || hh - dh < hMin || (!saturated && !this.filmEmission)) continue;
+            if (water.A[i] > 0 && water.acidRatioAtDepth(i, hh - dh) > this.maxAcidFraction) continue;
             const u = q[i] / hh;
             if (this.emit(water.center(i), water.b[i] + hh - dh + 1.5 * this.system.GetRadius(), u) < 0) continue;
             h[i] = hh - dh;

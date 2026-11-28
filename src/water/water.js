@@ -284,10 +284,17 @@ ull (el lecho del nivel y la pileta) o { surface } (lecho plano en y = 0 y agua 
      * si la columna está seca; es lo que vigila el principio del máximo.
      */
     acidRatio(i) {
-        const h = this.h[i];
-        if (h <= this.config.hDry) return 0;
+        return this.acidRatioAtDepth(i, this.h[i]);
+    }
+
+    /**
+     * Lo mismo que `acidRatio(i)` pero con el espesor `depth` (m) en lugar de `h[i]`, con el mismo `A` y `M`: la
+     * fracción que tendría la columna si perdiera agua pura (docs/design/14-agua.md §14.8).
+     */
+    acidRatioAtDepth(i, depth) {
+        if (depth <= this.config.hDry) return 0;
         const va = this.A[i] / (this.sgAcid * SIGMA_W * this.wAcid);
-        return this.A[i] / (SIGMA_W * (h + (this.sgAcid - 1) * va + (this.sgHoney - 1) * this.M[i]));
+        return this.A[i] / (SIGMA_W * (depth + (this.sgAcid - 1) * va + (this.sgHoney - 1) * this.M[i]));
     }
 
     /** Fracción másica de H2SO4 de la columna `i` recortada a `[0, w_a]`, la que usan las propiedades. */

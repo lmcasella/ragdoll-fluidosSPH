@@ -54,6 +54,7 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 - El bot ya no se queda golpeando para siempre una caja de ítem que no logra romper: apunta a la caja como un jugador con el stick derecho, la rompe con un golpe, y si lleva 3 s golpeándola sin romperla la abandona. Después de romperla va por el ítem, lo recoge y lo usa contra el rival (#358).
 - En el mapa Infinito el bot no baja a buscar cajas ni ítems que están más de 0,5 m por debajo de su plataforma, para no acercarse al agua (#358).
 - El bot huye de una plataforma que se agrieta aunque ya esté en el aire, en Infinito busca ítems solo cuando se quedó sin munición, y si queda parado encima del rival se baja caminando hacia su destino o, si ya está ahí, alejándose de él (#358).
+- El agua con ácido que hierve ya no se vuelve más ácida que el ácido de las armas: si al soltar vapor la mezcla pasaría de esa concentración, no suelta y sigue caliente a 100 °C hasta que pueda (#357).
 
 ## [0.54.3] - 2026-11-28
 
