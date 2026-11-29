@@ -45,6 +45,7 @@ export class SettingsScreen {
         return null;
     }
 
+    /** Pasa a la pestaña vecina hacia `direction` (+1 o -1), sin dar la vuelta; devuelve `"tab"` si cambió o `null`. */
     moveTab(direction) {
         const next = clamp(this.tab + direction, 0, this.tabs.length - 1);
         if (next === this.tab) return null;
@@ -52,6 +53,7 @@ export class SettingsScreen {
         return "tab";
     }
 
+    /** Mueve el foco una fila hacia `direction` (+1 o -1) dentro de la pestaña, sin dar la vuelta; devuelve `"focus"` si cambió o `null`. */
     moveFocus(direction) {
         const rows = this.tabs[this.tab].rows;
         const next = clamp(this.cursors[this.tab] + direction, 0, rows.length - 1);
@@ -75,6 +77,7 @@ export class SettingsScreen {
         };
     }
 
+    /** Datos de dibujo de una fila (ver `view`). */
     rowView(row, selected) {
         const value = this.settings.get(row.id);
         return {

@@ -34,8 +34,8 @@ const ICON = { size: 40, selectedSize: 46, lift: 6 };
 /** Barra de tanque bajo el ícono, en px de referencia: ancho, alto, distancia bajo el pie del ícono y grosor del borde. */
 const TANK_BAR = { width: 40, height: 6, overlap: 2, borderWidth: 1 };
 
-/** Insignia del jugador (J1, J2), en px de referencia: lado, esquina de la caja, radio de la esquina, tamaño de letra y resolución del texto. */
-const BADGE = { side: 28, cornerOffset: 28, radius: 4, fontSize: 15, textResolution: 2 };
+/** Insignia del jugador (J1, J2), en px de referencia: lado, esquina de la caja, radio de la esquina, tamaño de letra, resolución del texto y ancla del texto (0,5: centrado). */
+const BADGE = { side: 28, cornerOffset: 28, radius: 4, fontSize: 15, textResolution: 2, anchor: 0.5 };
 
 /** Tinte `0xRRGGBB` de cada color de la interfaz que usa la rueda (tokens de `src/ui/ui.css`); `panel` es también la tinta oscura sobre el sector apuntado. */
 const COLORS = {
@@ -81,6 +81,21 @@ export function wheelInnerRadius(screenWidth, screenHeight) {
 }
 
 /**
+ * Centro de la rueda en px de pantalla: el torso, corrido lo justo para que la rueda entre entera en la pantalla. Lo usan el
+ * dibujo y la lectura del mouse, para que el sector apuntado sea el que está bajo el cursor.
+ * @param {{x: number, y: number, width: number, height: number}} screen torso en px de pantalla (Y hacia abajo) y tamaño de la pantalla, en px
+ * @returns {{x: number, y: number}}
+ */
+export function wheelCenter(screen) {
+    const unit = interfaceUnit(screen.width, screen.height);
+    const reach = (WHEEL.box / 2 + WHEEL.screenMargin) * unit;
+    return {
+        x: clamp(screen.x, reach, screen.width - reach),
+        y: clamp(screen.y, reach, screen.height - reach),
+    };
+}
+
+/**
  * Rueda de armas de cada jugador (`docs/design/18-interfaz.md` §3.12, `docs/design/10-controles.md`): un nodo por
  * jugador con un `PIXI.Graphics` que se limpia y se redibuja mientras está abierta, un glifo de arma por material
  * (creado la primera vez que aparece y teñido con `tint`) y la insignia J1/J2 (Object Pool). Se dibuja en px de
@@ -109,7 +124,7 @@ export class WeaponWheelView {
                 style: { fontFamily: BADGE_FONT, fontWeight: "700", fontSize: BADGE.fontSize, fill: COLORS.panel },
                 resolution: BADGE.textResolution,
             });
-            badge.anchor.set(0.5);
+            badge.anchor.set(BADGE.anchor);
             const badgeCenter = BADGE.cornerOffset + BADGE.side / 2 - WHEEL.box / 2;
             badge.position.set(badgeCenter, badgeCenter);
             node.addChild(badge);
@@ -129,10 +144,7 @@ export class WeaponWheelView {
     show(playerIndex, screen, entries, selected) {
         const wheel = this.wheels[playerIndex];
         const unit = interfaceUnit(screen.width, screen.height);
-        const half = WHEEL.box / 2 * unit;
-        const margin = WHEEL.screenMargin * unit;
-        const centerX = clamp(screen.x, margin + half, screen.width - margin - half);
-        const centerY = clamp(screen.y, margin + half, screen.height - margin - half);
+        const { x: centerX, y: centerY } = wheelCenter(screen);
         const zoom = this.world.scale.x;
         wheel.node.visible = true;
         wheel.node.scale.set(unit / zoom, -unit / zoom);

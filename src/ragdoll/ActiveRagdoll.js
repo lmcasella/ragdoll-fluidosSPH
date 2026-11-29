@@ -163,7 +163,6 @@ export class ActiveRagdoll {
             [...this.rag.bodies.values()].map((b) => Box2D.getPointer(b)),
         );
 
-        // Estados del jugador
         this.hp = MAX_HP;
         /** Verdadero con el modo dios (`src/cheats/cheats.js`): `takeDamage` no resta vida y `drown` no mata. Lo fija la raíz de composición en cada frame. */
         this.invulnerable = false;
@@ -251,7 +250,7 @@ export class ActiveRagdoll {
         this.beginRecover(this.chestDown() ? "getupFront" : "getupBack", now);
     }
 
-    // Cayó a la pileta: cortocircuito total
+    /** Cayó a la pileta: cortocircuito total (nada con `invulnerable`). */
     drown(now = this.now) {
         if (this.dead || this.invulnerable) return;
         this.drowned = true;

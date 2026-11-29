@@ -60,6 +60,7 @@ export class SettingsView {
         return built;
     }
 
+    /** Crea el deslizador de una fila: flechas, pista con relleno y perilla, y el porcentaje. */
     buildSlider(doc, element) {
         const slider = make(doc, "span", "slider", element);
         const left = make(doc, "span", "arrow l", slider);
@@ -74,14 +75,16 @@ export class SettingsView {
         return { left, right, fill, knob, value, number };
     }
 
+    /** Crea una píldora por opción (los presets de Calidad); la derivada (Personalizada) va marcada aparte. */
     buildPills(doc, element, options) {
         const presets = make(doc, "span", "presets", element);
         return options.map((option) => ({ option, element: make(doc, "span", `pill${option.derived ? " custom" : ""}`, presets, option.label) }));
     }
 
+    /** Crea el selector de una fila (flechas y valor) y, si la fila tiene `warning`, su aviso oculto. */
     buildSelect(doc, element, row) {
-        const warning = make(doc, "span", "warn off", element);
-        warning.innerHTML = icon("warn") + row.warning.text;
+        const warning = row.warning ? make(doc, "span", "warn off", element) : null;
+        if (warning) warning.innerHTML = icon("warn") + row.warning.text;
         const selector = make(doc, "span", "valsel", element);
         const left = make(doc, "span", "arrow l", selector);
         const value = make(doc, "span", "v", selector);
@@ -117,6 +120,7 @@ export class SettingsView {
         if (!firstShow) restart(this.panels[index], "enter");
     }
 
+    /** Escribe el foco y el valor de una fila según su tipo. */
     updateRow(row, built, rowView) {
         flag(built.element, "focus", rowView.selected);
         if (row.kind === ROW_KIND.SLIDER) this.updateSlider(row, built, rowView);
@@ -128,6 +132,7 @@ export class SettingsView {
         }
     }
 
+    /** Escribe el deslizador: ícono (mudo en 0), relleno, número y flechas en sus topes. */
     updateSlider(row, built, rowView) {
         const { value } = rowView;
         html(built.rowIcon, icon(value === VOLUME.min ? row.mutedIcon : row.icon));
@@ -140,9 +145,10 @@ export class SettingsView {
         flag(built.right, "dim", !rowView.canIncrease);
     }
 
+    /** Escribe el selector: valor, aviso (si la fila lo tiene) y flechas en sus topes. */
     updateSelect(row, built, rowView) {
         text(built.value, row.options.find((option) => option.id === rowView.value).label);
-        flag(built.warning, "off", !rowView.warning);
+        if (built.warning) flag(built.warning, "off", !rowView.warning);
         flag(built.left, "dim", !rowView.canDecrease);
         flag(built.right, "dim", !rowView.canIncrease);
     }

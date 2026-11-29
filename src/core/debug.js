@@ -1,4 +1,3 @@
-import { CHEAT_ROWS, Cheats } from "../cheats/cheats.js";
 import { ROW_KIND, stepOption } from "./optionRows.js";
 
 /**
@@ -54,9 +53,6 @@ export const DEBUG_ROWS = [
     { section: VIEW_SECTION, id: "terreno", label: "Terreno", icon: "plate", kind: ROW_KIND.SWITCH },
 ];
 
-/** Todas las filas del menú de debug en el orden en que se recorren: primero los trucos y después la vista. */
-export const MENU_ROWS = [...CHEAT_ROWS, ...DEBUG_ROWS];
-
 /**
  * Error relativo `|medido − referencia| / |referencia|`. Es la fórmula de la deriva de volumen del test W1 (`tests/slow/shallow-water.test.js`) y
  * la del panel.
@@ -71,14 +67,16 @@ const point = (position) => (position ? `${fixed(position.x, 1)}, ${fixed(positi
 /**
  * Estado del monitor: el menú de debug (`open`, fila `cursor`) y sus opciones: `stats` (panel de estadísticas, que se
  * dibuja solo con el menú abierto), `fluidMode` y `layers` (vectores y terreno en metros con la cámara, siempre que estén en sí).
- * `cheats` es el estado de los trucos (`Cheats`), que el menú cambia y el juego consulta.
+ * `cheats` es el estado de los trucos (algo con `rows`, `valueOf` y `step`, como `Cheats` de `src/cheats/cheats.js`), que el menú cambia y el juego
+ * consulta; lo inyecta la raíz de composición. `rows` son las filas del menú en el orden en que se recorren: los trucos y después la vista.
  * Mide con `mark` solo con `stats` en sí; con todo apagado cada método sale en la primera línea.
  */
 export class Debug {
-    constructor({ alpha = DEBUG.alpha, now = () => performance.now(), cheats = new Cheats() } = {}) {
+    constructor({ alpha = DEBUG.alpha, now = () => performance.now(), cheats = null } = {}) {
         this.alpha = alpha;
         this.now = now;
         this.cheats = cheats;
+        this.rows = [...(cheats?.rows ?? []), ...DEBUG_ROWS];
         this.open = false;
         this.cursor = 0;
         this.stats = false;
@@ -113,11 +111,16 @@ export class Debug {
         this.open = !this.open;
     }
 
-    /** Valor de una fila de `MENU_ROWS`: un booleano (interruptor) o el id de la opción elegida (selector). */
+    /** Valor de una fila de `rows`: un booleano (interruptor) o el id de la opción elegida (selector). */
     valueOf(row) {
-        if (CHEAT_ROWS.includes(row)) return this.cheats.valueOf(row);
+        if (this.isCheatRow(row)) return this.cheats.valueOf(row);
         if (row.id === "fluidos") return this.fluidMode;
         return row.id === "stats" ? this.stats : this.layers[row.id];
+    }
+
+    /** Verdadero si `row` es una fila de los trucos inyectados. */
+    isCheatRow(row) {
+        return this.cheats !== null && this.cheats.rows.includes(row);
     }
 
     /** Cambia el valor de una fila de la vista un lugar hacia `direction` (+1 o -1). */
@@ -135,12 +138,12 @@ export class Debug {
     update({ x = 0, y = 0, confirm = false, back = false }) {
         if (!this.open) return;
         if (back) this.open = false;
-        const rows = MENU_ROWS.length;
+        const rows = this.rows.length;
         if (y) this.cursor = (this.cursor + y + rows) % rows;
         const step = x || (confirm ? 1 : 0);
         if (!step) return;
-        const row = MENU_ROWS[this.cursor];
-        if (CHEAT_ROWS.includes(row)) this.cheats.step(row, step);
+        const row = this.rows[this.cursor];
+        if (this.isCheatRow(row)) this.cheats.step(row, step);
         else this.stepViewRow(row, step);
     }
 
@@ -226,12 +229,12 @@ export class Debug {
     }
 
     /**
-     * Datos planos del panel de debug (`src/ui/debugPanel.js`): `cursor` (índice en `MENU_ROWS`), `values` (el valor de cada
+     * Datos planos del panel de debug (`src/ui/debugPanel.js`): `cursor` (índice en `rows`), `values` (el valor de cada
      * fila, en el mismo orden) y `statsLines` (las estadísticas si `stats` está en sí, si no `null`). `null` con el menú cerrado.
      * @returns {{ cursor: number, values: Array<boolean|string>, statsLines: string[]|null }|null}
      */
     panelView() {
         if (!this.open) return null;
-        return { cursor: this.cursor, values: MENU_ROWS.map((row) => this.valueOf(row)), statsLines: this.stats ? this.lines() : null };
+        return { cursor: this.cursor, values: this.rows.map((row) => this.valueOf(row)), statsLines: this.stats ? this.lines() : null };
     }
 }

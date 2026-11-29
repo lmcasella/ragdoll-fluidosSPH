@@ -11,7 +11,7 @@ const { WEAPONS } = await import("../src/combat/weapons.js");
 const { tintOf } = await import("../src/core/color.js");
 const { AimLaserView } = await import("../src/render/aimLaserView.js");
 const { HitEffectsView, HIT_FX } = await import("../src/render/hitEffectsView.js");
-const { WeaponWheelView } = await import("../src/render/weaponWheelView.js");
+const { WeaponWheelView, wheelCenter } = await import("../src/render/weaponWheelView.js");
 
 const SETTLE_FRAMES = 5;
 const WATCH_FRAMES = 60;
@@ -162,4 +162,18 @@ test("los golpes se dibujan con su alfa decreciente y los vencidos se descartan 
     assert.equal(graphics.moveTos, HIT_FX.block.rays, "un rayo por línea del bloqueo");
     const blockProgress = HIT_FX.hit.time / 2 / HIT_FX.block.time;
     assert.ok(Math.abs(graphics.strokes[0].alpha - (1 - blockProgress)) < 1e-9, "el bloqueo se dibuja primero y con su alfa");
+});
+
+test("junto al borde la rueda se corre para entrar entera, y el centro corrido es el mismo para el dibujo y el mouse", () => {
+    installFakePixi();
+    const camera = { scale: { x: 1 }, position: { x: 0, y: 0 } };
+    const view = new WeaponWheelView({ parent: new PIXI.Container(), world: camera, playerTints: [0x5468ff] });
+    const nearRightEdge = { x: 1910, y: 540, width: 1920, height: 1080 };
+    const center = wheelCenter(nearRightEdge);
+    assert.ok(center.x < nearRightEdge.x, "se corre hacia adentro");
+    assert.equal(center.y, nearRightEdge.y);
+    view.show(0, nearRightEdge, [{ icon: "agua", color: [90, 170, 255], fill: 1, equipped: true }], -1);
+    assert.equal(view.wheels[0].node.position.x, center.x, "el dibujo usa el mismo centro (sin zoom ni corrimiento de cámara)");
+    const centered = { x: 960, y: 540, width: 1920, height: 1080 };
+    assert.deepEqual(wheelCenter(centered), { x: 960, y: 540 }, "lejos de los bordes queda sobre el torso");
 });

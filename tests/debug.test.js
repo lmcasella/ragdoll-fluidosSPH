@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadGame } from "./helpers/game.js";
-import { Debug, DEBUG_ROWS, MENU_ROWS, FLUID_MODES, relativeError } from "../src/core/debug.js";
+import { Debug, DEBUG_ROWS, FLUID_MODES, relativeError } from "../src/core/debug.js";
 import { CHEAT_ROWS, Cheats, NO_BOT } from "../src/cheats/cheats.js";
 import { KEYBOARD_DEVICE } from "../src/input/Input.js";
 import { DebugView } from "../src/render/debugView.js";
@@ -42,7 +42,10 @@ function tapKey(game, code) {
 }
 
 /** Fila del menú donde empieza la sección de vista: los trucos van antes. */
-const VIEW_START = MENU_ROWS.indexOf(DEBUG_ROWS[0]);
+const VIEW_START = CHEAT_ROWS.length;
+
+/** Filas del menú de debug con los trucos, como las arma el juego. */
+const MENU_ROWS = new Debug({ cheats: new Cheats() }).rows;
 
 /** `count` toques de la tecla `code`. */
 function tapKeyTimes(game, code, count) {
@@ -270,7 +273,7 @@ const SCREEN_SCALE = 40;
 function newView(debug) {
     installFakePixi();
     const view = new DebugView({ parent: new PIXI.Container(), pixelsPerMeter: PIXELS_PER_METER, debug });
-    const panel = new DebugPanel(fakeDocument(), fakeDocument().body, MENU_ROWS);
+    const panel = new DebugPanel(fakeDocument(), fakeDocument().body, debug.rows);
     return { view, panel };
 }
 
@@ -461,7 +464,7 @@ test("D4 una capa que se apaga se borra y una apagada no vuelve a dibujar ni cre
     wall.dispose();
 });
 test("D4 el menú recorre las filas con cursor cíclico y cambia valores en las dos direcciones", () => {
-    const debug = new Debug();
+    const debug = new Debug({ cheats: new Cheats() });
     debug.update({ y: 1 });
     assert.equal(debug.cursor, 0, "cerrado no hace nada");
     debug.toggleOpen();

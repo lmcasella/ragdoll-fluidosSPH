@@ -30,7 +30,7 @@ import { Thermal, THERMAL } from "./src/fluids/thermal.js";
 import { Viscosity } from "./src/fluids/viscosity.js";
 import { Adhesion } from "./src/fluids/adhesion.js";
 import { Buoyancy } from "./src/water/buoyancy.js";
-import { Debug, MENU_ROWS } from "./src/core/debug.js";
+import { Debug } from "./src/core/debug.js";
 import { Cheats } from "./src/cheats/cheats.js";
 import { consumeFixedSteps, MAX_STEPS_PER_FRAME } from "./src/core/fixedStep.js";
 import { MATERIALS } from "./src/fluids/materials.js";
@@ -73,7 +73,7 @@ import { PickupView } from "./src/render/pickupView.js";
 import { CrateView } from "./src/render/crateView.js";
 import { AimLaserView } from "./src/render/aimLaserView.js";
 import { HitEffectsView } from "./src/render/hitEffectsView.js";
-import { WeaponWheelView, wheelInnerRadius } from "./src/render/weaponWheelView.js";
+import { WeaponWheelView, wheelCenter, wheelInnerRadius } from "./src/render/weaponWheelView.js";
 import { DebugView } from "./src/render/debugView.js";
 import { DebugPanel } from "./src/ui/debugPanel.js";
 import { BenchPanel } from "./src/ui/benchPanel.js";
@@ -174,7 +174,6 @@ const robotTextures = await loadRobotTextures();
 
 const gameContainer = document.getElementById("gameContainer");
 const scene = await createScene({ container: gameContainer, width: window.innerWidth, height: window.innerHeight });
-const debugPanel = new DebugPanel(document, gameContainer, MENU_ROWS);
 const settings = new Settings({ storage: menuStorage() });
 
 /** Aplica a un filtro de capa de líquido los efectos de Ajustes que le tocan: la refracción del agua y el brillo de la lava. */
@@ -351,10 +350,11 @@ function menuStorage() {
     }
 }
 
-/** Quita todos los bots y devuelve sus jugadores a sus dispositivos. */
-function quitarBots() {
+/** Quita todos los bots y devuelve sus jugadores a sus dispositivos; en el título no hay bots, y los de los trucos vuelven al empezar la partida. */
+function removeBots() {
     bots.clear();
     players.forEach((_, k) => input.setVirtualPad(k, null));
+    appliedCheatBots = players.map(() => null);
 }
 
 /** Semilla de los bots: `?seed=N` en la URL la fija para reproducir una partida; si no, es aleatoria. El modo de medición usa `BENCH.seed`. */
@@ -384,11 +384,18 @@ function seatPlayerBot(k) {
 }
 
 /** Deja un bot en cada jugador de `ks`, con el preset de su dificultad, y encima los bots de los trucos. */
-function ponerBots(ks, difficulty) {
-    quitarBots();
+function seatBots(ks, difficulty) {
+    removeBots();
     menuBotSeats = { ks, difficulty };
     players.forEach((_, k) => seatPlayerBot(k));
     appliedCheatBots = players.map((_, k) => cheats.botDifficulty(k));
+}
+
+/** Aplica el modo dios de los trucos a cada robot; se llama en cada frame, también con el menú de debug abierto. */
+function applyGodMode() {
+    players.forEach((player, k) => {
+        player.invulnerable = cheats.godMode(k);
+    });
 }
 
 /** Rehace el bot de cada lugar cuyo truco de bot cambió desde el último frame. */
@@ -429,6 +436,7 @@ const viscosity = new Viscosity(particleSystem, store, thermal);
 const buoyancy = new Buoyancy(water, MATERIALS, { splash: { store, seed: Number.isFinite(botSeed) ? botSeed : null } });
 buoyancy.register(players);
 const debug = new Debug({ cheats });
+const debugPanel = new DebugPanel(document, gameContainer, debug.rows);
 const overlayOptions = { parent: scene.overlayLayer, pixelsPerMeter: PIXELS_PER_METER };
 const pickupView = new PickupView({ parent: scene.pickupLayer, pixelsPerMeter: PIXELS_PER_METER });
 const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
@@ -704,7 +712,7 @@ function sonarDispositivos() {
     knownDevices = ids;
 }
 
-// Nueva ronda: se destruyen robots y disparos y se vuelve a aparecer en los puntos de inicio
+/** Nueva ronda: se destruyen robots y disparos y se vuelve a aparecer en los puntos de inicio. */
 function resetRound() {
     if (climb) {
         climb.reset(mapSeed());
@@ -716,6 +724,7 @@ function resetRound() {
     players.forEach((player, k) => {
         destroyRobot(player);
         players[k] = spawnRobot(climb ? climb.spawns[k] : staticData.spawns[k]);
+        players[k].invulnerable = cheats.godMode(k);
         instances[k] = players[k].rag;
         platforms.removeOwner(k);
         platforms.addOwner(k, players[k].rag.bodies.values());
@@ -750,14 +759,11 @@ function resetRound() {
 function arrancarPartida() {
     applyMap(menu.choice.map);
     input.setAssignment(asignacion.assignment);
-    ponerBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
+    seatBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
     match.begin();
     resetRound();
 }
 
-// Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1,
-// solo si se movió después del último uso del stick), si no teclado (hacia donde se camina;
-// abajo inclina 45°)
 /**
  * Dirección de la rueda (`wheel` o `wheelPick`), Y arriba. Con `pointer` (mouse de J1) es el mouse respecto del
  * torso en px de pantalla, y (0, 0) dentro del hueco central de la rueda, que tiene tamaño fijo en pantalla.
@@ -766,11 +772,18 @@ function wheelDirection(dir, player) {
     if (!dir.pointer) return dir;
     const pos = player.torso.GetPosition();
     camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
-    const dx = dir.pointer.x - wheelScreen.x;
-    const dy = wheelScreen.y - dir.pointer.y;
+    wheelScreen.width = camera.viewW;
+    wheelScreen.height = camera.viewH;
+    const center = wheelCenter(wheelScreen);
+    const dx = dir.pointer.x - center.x;
+    const dy = center.y - dir.pointer.y;
     return vectorLength(dx, dy) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: dx, y: dy };
 }
 
+/**
+ * Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1, solo si se movió después del
+ * último uso del stick), si no teclado (hacia donde se camina; abajo inclina 45°).
+ */
 function actualizarMira(player, state, k, now) {
     const pos = player.torso.GetPosition();
     const x = pos.get_x();
@@ -990,7 +1003,7 @@ const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ?
  * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles y Menú), sin pasos de física,
  * reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles, B vuelve a la pausa.
  */
-function simularPausa() {
+function simulatePause() {
     if (pausaPantalla === "settings") {
         if (updateSettingsScreen()) pausaPantalla = "menu";
         return;
@@ -1036,7 +1049,7 @@ function simularPausa() {
  */
 function simular(frameDt, enTitulo, realFrameDt) {
     if (match.state === "paused") {
-        simularPausa();
+        simulatePause();
         return;
     }
     inputs.forEach((s, k) => {
@@ -1124,7 +1137,6 @@ function simular(frameDt, enTitulo, realFrameDt) {
 
     players.forEach((player, k) => {
         const state = controls[k];
-        player.invulnerable = cheats.godMode(k);
         if (cheats.infiniteLiquid) refillTanks(player);
         player.guard(state.block);
         actualizarMira(player, state, k, now);
@@ -1280,7 +1292,7 @@ function createBench() {
         startScene(setup) {
             sceneSetup = setup;
             applyMap(setup.map);
-            ponerBots(setup.bots, menu.choice.difficulty);
+            seatBots(setup.bots, menu.choice.difficulty);
             match.begin();
             resetRound();
         },
@@ -1337,8 +1349,9 @@ function loop(nowMs) {
     lastTime = nowMs;
     uiNow = nowMs / 1000;
     const enTitulo = match.state === "title";
-    if (enTitulo && bots.size) quitarBots();
-    applyCheatBots();
+    if (enTitulo && bots.size) removeBots();
+    if (!enTitulo) applyCheatBots();
+    applyGodMode();
     const botGame = { players, match, flood, water, pickups: pickups.points, climbing: climb !== null, offsetY: climb ? climb.offsetY : 0 };
     if (match.state !== "paused") bots.forEach((bot, k) => input.setVirtualPad(k, bot.update(botGame, simTime)));
     inputs = input.poll();

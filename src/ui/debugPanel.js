@@ -13,10 +13,13 @@ const HINTS = [
     { pad: ["L", "+", "R"], keyboard: ["F3"], icon: "cancel" },
 ];
 
+/** Dispositivo de los glifos de gamepad de la barra de ayuda (el otro es `KEYBOARD_DEVICE`). */
 const PAD_DEVICE = "pad";
 
+/** HTML del glifo de gamepad `name`; `"+"` es el signo entre dos glifos. */
 const padGlyphHtml = (name) => (name === "+" ? '<span class="plus">+</span>' : padGlyph(name));
 
+/** HTML de la barra de ayuda del panel para el dispositivo `device`. */
 const hintsHtml = (device) =>
     HINTS.map((pair) =>
         device === KEYBOARD_DEVICE ? hint(pair.keyboard.map(keyGlyph), pair.icon) : hint(pair.pad.map(padGlyphHtml), pair.icon),
@@ -43,7 +46,7 @@ export class DebugPanel {
     /**
      * @param {Document} doc documento donde crear los elementos (inyectado para poder probarlo sin navegador)
      * @param {HTMLElement} container elemento sobre el que se monta la capa
-     * @param {object[]} rows filas del menú (`MENU_ROWS` de `src/core/debug.js`), en el orden en que se dibujan
+     * @param {object[]} rows filas del menú (`Debug.rows` de `src/core/debug.js`), en el orden en que se dibujan
      */
     constructor(doc, container, rows) {
         this.rows = rows;

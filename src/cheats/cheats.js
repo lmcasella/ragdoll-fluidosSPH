@@ -33,6 +33,7 @@ export const CHEAT_ROWS = [
     { section: CHEATS_SECTION, effect: "bot", player: 1, icon: "bot", label: "Bot", kind: ROW_KIND.SELECT, options: BOT_OPTIONS, default: NO_BOT },
 ];
 
+/** Clave del valor de un truco: su efecto y su jugador, o `"all"` si es global. */
 const cheatKey = (effect, player) => `${effect}:${player ?? "all"}`;
 
 /**
@@ -40,8 +41,14 @@ const cheatKey = (effect, player) => `${effect}:${player ?? "all"}`;
  * tanques, control del bot) lo consultan desde `index.js` y el menú de debug lo cambia con `step`.
  */
 export class Cheats {
+    /** Todos los trucos arrancan en su valor `default` de `CHEAT_ROWS`. */
     constructor() {
         this.values = new Map(CHEAT_ROWS.map((row) => [cheatKey(row.effect, row.player), row.default]));
+    }
+
+    /** Filas de los trucos (`CHEAT_ROWS`), para el menú de debug. */
+    get rows() {
+        return CHEAT_ROWS;
     }
 
     /** Valor actual de una fila de `CHEAT_ROWS`: un booleano o el id de la opción elegida. */
