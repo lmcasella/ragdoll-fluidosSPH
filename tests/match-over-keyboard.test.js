@@ -5,7 +5,7 @@ import { loadGame } from "./helpers/game.js";
 /** Partida terminada con los dos jugadores en gamepads (el teclado sin asignar) y el bloqueo del cartel vencido. */
 async function matchOver() {
     const game = await loadGame();
-    game.state.asignacion.assignment = { "pad:0": 0, "pad:1": 1 };
+    game.state.controlsAssignment.assignment = { "pad:0": 0, "pad:1": 1 };
     game.setPad(0);
     game.setPad(1);
     const { match } = game.state;

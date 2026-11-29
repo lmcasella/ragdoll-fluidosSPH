@@ -54,7 +54,7 @@ export const PAD = {
 /**
  * Controles del menú, independientes de los de juego. Gamepad (mapeo "standard", cualquier pad real conectado):
  * `confirm` son A y Start; `back`, B; la cruceta son los botones 12 a 15; el stick izquierdo usa `STICK_DEADZONE`.
- * Teclado de respaldo (KeyboardEvent.code): el gamepad gana siempre que empuja un eje.
+ * Teclado de respaldo (KeyboardEvent.code): el gamepad gana siempre que empuja un eje; Q y E (`tabPrev`, `tabNext`) son LB y RB.
  */
 export const MENU_CONTROLS = {
     pad: { confirm: [0, 9], back: [1], up: 12, down: 13, left: 14, right: 15, tabPrev: 4, tabNext: 5 },
@@ -65,6 +65,8 @@ export const MENU_CONTROLS = {
         right: ["ArrowRight", "KeyD"],
         confirm: ["Enter", "NumpadEnter"],
         back: ["Escape"],
+        tabPrev: ["KeyQ"],
+        tabNext: ["KeyE"],
     },
 };
 
@@ -105,7 +107,7 @@ export const TAP_MAX = 0.25;
  * `debug` (en la instancia, tras cada poll): flanco del menú de debug, F3 o L3 + R3 juntos en cualquier gamepad real.
  * `menu` (en la instancia, tras cada poll) son las intenciones del menú, con `MENU_CONTROLS`: `x` e `y` (-1, 0 o +1, con
  * `y` positivo hacia abajo) valen distinto de cero solo en el frame del flanco y en las repeticiones de `MENU_REPEAT`;
- * `confirm` y `back` son flancos; `tab` es el flanco de LB (-1) o RB (+1), para cambiar de pestaña; `source` es
+ * `confirm` y `back` son flancos; `start` es el flanco de Start de un gamepad, que también cuenta como `confirm` (una pantalla que no quiere que Start confirme lo descarta); `tab` es el flanco de LB (-1) o RB (+1), para cambiar de pestaña; `source` es
  * "pad", "keyboard" o `null`: qué tipo de dispositivo produjo alguna intención de este poll. Solo leen gamepads reales,
  * no los virtuales de los bots.
  * `devices` (en la instancia, tras cada poll) lista los dispositivos reales conectados, el teclado primero:
@@ -126,7 +128,7 @@ export class Input {
         this.wheelLast = Array.from({ length: playerCount }, () => null);
         this.states = Array.from({ length: playerCount }, () => ({}));
         this.virtualPads = Array.from({ length: playerCount }, () => null);
-        this.menu = { x: 0, y: 0, confirm: false, back: false, tab: 0, source: null };
+        this.menu = { x: 0, y: 0, confirm: false, back: false, start: false, tab: 0, source: null };
         this.debug = false;
         this.debugPrev = {};
         this.devices = [];
@@ -322,6 +324,7 @@ export class Input {
         const { pad: buttons, keys } = MENU_CONTROLS;
         const dir = { x: 0, y: 0 };
         let confirm = false;
+        let start = false;
         let back = false;
         let tab = 0;
         let padUsed = false;
@@ -350,6 +353,7 @@ export class Input {
             dir.x ||= x;
             dir.y ||= axis(buttons.up, buttons.down, ly);
             confirm ||= buttons.confirm.some(edge);
+            start ||= edge(PAD.start);
             back ||= buttons.back.some(edge);
             tab ||= (edge(buttons.tabNext) ? 1 : 0) - (edge(buttons.tabPrev) ? 1 : 0);
             padUsed ||= x !== 0 || axis(buttons.up, buttons.down, ly) !== 0 || pad.buttons.some((b, i) => b.pressed && !prev[i]);
@@ -368,11 +372,13 @@ export class Input {
         this.devices = devices;
         dir.x ||= (held(keys.right) ? 1 : 0) - (held(keys.left) ? 1 : 0);
         dir.y ||= (held(keys.down) ? 1 : 0) - (held(keys.up) ? 1 : 0);
+        tab ||= (tapped(keys.tabNext) ? 1 : 0) - (tapped(keys.tabPrev) ? 1 : 0);
         const keyUsed = Object.values(keys).flat().some((c) => this.pressed.has(c));
         return {
             x: this.repeatMenu(this.menuRepeat.x, dir.x, now),
             y: this.repeatMenu(this.menuRepeat.y, dir.y, now),
             confirm: confirm || tapped(keys.confirm),
+            start,
             back: back || tapped(keys.back),
             tab,
             source: padUsed ? "pad" : keyUsed ? "keyboard" : null,

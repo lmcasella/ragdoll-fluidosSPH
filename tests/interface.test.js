@@ -97,15 +97,22 @@ test("el menú se navega con gamepad y el DOM refleja el foco y los valores", as
     assert.ok(!row(game, "map").el.classes.has("focus"));
 
     tap(game, stick(0, -1));
-    assert.ok(row(game, "controls").el.classes.has("focus") && !row(game, "play").el.classes.has("focus"));
+    assert.ok(row(game, "settings").el.classes.has("focus") && !row(game, "play").el.classes.has("focus"));
+    tap(game, stick(0, -1));
+    assert.ok(row(game, "controls").el.classes.has("focus"));
     tap(game, stick(0, -1));
     tap(game, stick(0, -1));
     assert.ok(row(game, "map").el.classes.has("focus"));
-    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "play"]);
+    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "settings", "play"]);
 
     assert.equal(menu.choice.map, "infinite");
     assert.ok(row(game, "map").val.innerHTML.includes("#40dcff"), "miniatura del mapa Infinito");
+    assert.ok(!row(game, "map").right.classes.has("dim"), "a la derecha de Infinito está el Sandbox");
+    tap(game, stick(1, 0));
+    assert.equal(menu.choice.map, "sandbox");
     assert.ok(row(game, "map").right.classes.has("dim"), "sin valor a la derecha, la flecha se apaga");
+    tap(game, stick(-1, 0));
+    assert.equal(menu.choice.map, "infinite");
     assert.ok(!row(game, "map").left.classes.has("dim"));
     tap(game, stick(-1, 0));
     assert.equal(menu.choice.map, "classic");
@@ -132,7 +139,7 @@ test("el menú se navega con gamepad y el DOM refleja el foco y los valores", as
 
 test("la asignación refleja los dispositivos: fichas, columnas, bots y glifos", async () => {
     const game = await title({ pads: 2 });
-    const { screens, asignacion } = game.state;
+    const { screens, controlsAssignment } = game.state;
     goTo(game, "play");
     tap(game, { buttons: [A] });
     const { assign } = screens;
@@ -163,7 +170,7 @@ test("la asignación refleja los dispositivos: fichas, columnas, bots y glifos",
     tap(game, stick(-1, 0), 1);
     assert.deepEqual(assign.columns.map((c) => c.el.classes.has("bot")), [false, true], "J2 sin dispositivo: el bot");
     assert.ok(assign.columns[1].status.innerHTML.includes("ic-bot"));
-    assert.deepEqual(asignacion.view.bots, [1]);
+    assert.deepEqual(controlsAssignment.view.bots, [1]);
 
     key(game, "ArrowRight");
     assert.ok(assign.hints.innerHTML.includes("Enter") && !assign.hints.innerHTML.includes("g-a"), "glifos del teclado tras usarlo");
@@ -243,7 +250,7 @@ test("sonidos de la partida: cuenta, ¡YA!, aviso de inundación, banda de fin d
     const game = await title({ fake });
     const { match } = game.state;
     game.state.menu.values.map = "classic";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     fake.plays.length = 0;
     game.frames(1);
     assert.deepEqual(names(fake), ["ui_play"], "empezar suena entero: el 3 no suena encima");
@@ -313,7 +320,7 @@ test("sonido del premio de etapa de Infinito", async () => {
     const fake = createFakeAudioContext();
     const game = await title({ fake });
     game.state.menu.values.map = "infinite";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.frames(200);
     assert.equal(game.state.match.state, "playing");
     fake.plays.length = 0;

@@ -11,7 +11,7 @@ El HUD y los menús quedan en HTML + CSS aunque el juego pase a dibujarse en un 
 ## 0. Principios
 
 1. **Íconos y estados antes que palabras.** Una palabra queda solo si sin ella no se entiende la acción. Hoy quedan: el logo, "J1"/"J2" en las insignias, "¡YA!", los nombres de acción en la pantalla de controles y las unidades "%" y "m".
-2. **La interfaz acompaña al robot, no lo domina.** Escala de referencia: el robot mide ~1,2 m. Con la cámara (40 px/m × zoom, zoom 0,84–1,6 a 1080 de alto) ocupa **~41 px ref con el Clásico completo en pantalla**, hasta ~77 px con el zoom máximo, y ~32 px en Infinito (vista de 40 m). Regla: nada del HUD de partida pasa de **1,8 veces el alto del robot en la vista completa del Clásico (≈ 72 px)**, salvo los carteles de cuenta regresiva y fin de ronda, que aparecen cuando no se pelea.
+2. **La interfaz acompaña al robot, no lo domina.** Escala de referencia: el robot mide ~1,2 m. Con la cámara (40 px/m × zoom, zoom 0,84–1,6 a 1080 de alto) ocupa **~41 px ref con el Clásico completo en pantalla**, hasta ~77 px con el zoom máximo, y ~32 px en Infinito (vista de 40 m). Regla: nada del HUD de partida pasa de **1,8 veces el alto del robot en la vista completa del Clásico (≈ 72 px)**, salvo los carteles de cuenta regresiva y fin de ronda, que aparecen cuando no se pelea, y la rueda de armas (§3.11), que mide 264 px ref con el sector apuntado y no escala con el zoom.
 3. **Visibilidad por estado.** La capa de HUD de partida (paneles, marcador, aviso, medidor, daño) se muestra solo en `countdown`, `playing`, `roundEnd` y `matchEnd`. En el menú, en controles y en la asignación queda oculta (`display: none`, no solo transparente).
 4. **Amarillo (`--focus`) solo para foco y acción primaria.** El daño nunca usa amarillo ni brillo dorado.
 
@@ -108,9 +108,10 @@ Navegación: arriba/abajo cambia de fila con repetición, izquierda/derecha camb
 
 | Fila | Alto | Ícono de fila | Valores |
 |---|---|---|---|
-| Mapa | 120 | `i-map` | Miniatura 160 × 90 del mapa (Clásico: pileta entre dos plataformas; Infinito: plataformas escalonadas con agua abajo e `i-up`). Sin nombre ni descripción |
+| Mapa | 120 | `i-map` | Miniatura 160 × 90 del mapa (Clásico: pileta entre dos plataformas; Infinito: plataformas escalonadas con agua abajo e `i-up`; Sandbox: piezas sueltas a distintas alturas, una rampa, una atravesable con borde punteado, un vidrio celeste translúcido, una caja y charcos de lava, miel, ácido, agua y piedra). Sin nombre ni descripción |
 | Bot | 88 | `i-bot` | Fácil · Normal · Difícil = 1 · 2 · 3 de 3 `i-pip` (24, separación 10, llenos `--text`, vacíos `--line-2`); Muñeco = `i-dummy` 36 |
 | Controles | 76 | `i-pad` + `i-kb` | Fila-enlace: abre 3.2 |
+| Ajustes | 76 | `i-gear` | Fila-enlace: abre 3.13 |
 | ▶ | 104 | — | Botón primario, `i-play` 48: abre 3.3 |
 
 - Barra de ayuda centrada a 34 del borde inferior: `[cruceta] i-updown · [L] i-swap · [A] i-ok`.
@@ -147,12 +148,13 @@ Pantalla propia sin título. Arriba al centro (y 60), dos pestañas de 120 × 64
   - **Tanque vacío:** el tanque queda vacío (solo el borde `--line-2`) y el ícono del arma baja a 35 % de opacidad, sin color. Sin texto.
   - **Sin arma:** `i-puno` 22 en `--text-2`, sin tanque. Sin texto.
 
-**Marcador central** (centrado, y 16, alto 56): caja `--panel` con rombos de J1 (izq.) · reloj 28 · rombos de J2 (der.). Rombo 16 girado 45°: vacío = borde blanco 28 %; ganado = lleno del color con brillo 8. Cantidad = `match.winsNeeded`; llenos = `match.wins[k]`. Sin "AL MEJOR DE 3" ni "RONDA N": los rombos dicen las dos cosas.
+**Marcador central** (centrado, y 16, alto 56): caja `--panel` con rombos de J1 (izq.) · reloj 28 · rombos de J2 (der.). Rombo 16 girado 45°: vacío = borde blanco 28 %; ganado = lleno del color con brillo 8. Cantidad = `match.winsNeeded`; llenos = `match.wins[k]`. Sin "AL MEJOR DE 3" ni "RONDA N": los rombos dicen las dos cosas. En el Sandbox no hay fin por tiempo: el reloj muestra "—" en `--text-3`.
 
 **Aviso bajo el marcador** (y 80, alto 40, centrado):
 - Clásico desde `floodStart − 10`: `i-wave` 26 + segundos que faltan (28) sobre franjas `--hazard`, en `--focus-ink`.
 - Clásico desde `floodStart`: `i-wave` 26 `--flood` latiendo (0,8 s) sobre `--panel`.
 - Infinito, desde que el agua sube: `i-wave` + `i-up` en `--flood` sobre `--panel`.
+- Sandbox: sin aviso (no hay inundación).
 
 **Premio de etapa** (Infinito): ficha centrada en y 130, alto 48, borde del ganador: insignia 36 + `i-bolt` + `i-tank` (28, `--text`). Entra en 0,24 s, se queda `stagePrize.banner` s, sale en 0,3 s.
 
@@ -203,6 +205,28 @@ Todo el HUD de partida queda por encima de y 128, salvo el medidor de Infinito y
 - Botones 200 × 92, separación 24: **[A] `i-retry`** (primario, foco) y **[Start] `i-home`** (secundario). Ícono 48 + glifo 36. Con teclado, los glifos pasan a Enter y Esc (regla de glifos de §1). Sin texto debajo.
 - Bloqueo del primer segundo: los dos al 40 % con barra inferior que se vacía en 1 s.
 
+### 3.11 Rueda de armas
+Aparece solo mientras el jugador mantiene LB (controles en `10-controles.md` §10.2). Se dibuja en el canvas del juego (decisión del 28/11: no pasa a HTML) pero con las medidas de la interfaz: **tamaño fijo en pantalla** (caja de 300 px ref, escalada con `--u`), centrada en el torso y acotada para quedar entera en pantalla con 16 px ref de margen. No escala con el zoom de la cámara. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §5.
+- Sectores: las armas que tiene el jugador, la primera arriba y en sentido horario (con 4: agua arriba, ácido a la derecha, lava abajo, miel a la izquierda, como la cruceta). Con una sola arma, anillo entero.
+- Fondo: círculo oscuro de radio 124 con el centro hueco (radio 46) para ver al robot. Cada sector es un anillo de radio 46–118, `--panel` con borde `--line-2`.
+- Ícono del arma (40, en su color) con la barra del tanque debajo. Sin nombres ni letras. Tanque vacío: ícono `--text-3` al 35 %.
+- Sector apuntado: crece a radio 132, se llena con el color del arma (gris si el tanque está vacío), el ícono pasa a `--panel-ink` y lleva una franja exterior de 6 en el color del jugador. El arma en la mano lleva una franja interior blanca de 6.
+- Insignia J1/J2 arriba a la izquierda de la caja. Con el stick al centro: anillo punteado y ✕ de cancelar.
+- Las animaciones de abrir y de elegir (spec §5) quedan para después.
+
+### 3.12 Panel de debug
+Se abre y se cierra con un solo botón (F3 o L3 + R3) en cualquier modo y mapa, y el juego queda en pausa con el panel abierto. Es una columna de filas con el kit de los menús (chapa, radio 4, foco amarillo), arriba a la izquierda debajo del panel de J1, con la esquina inferior derecha cortada. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §6.
+- **Trucos**, siempre presentes y sin parámetro de URL: Modo dios de J1 y de J2 (el jugador no recibe daño ni muere por ninguna causa), Líquido infinito (los tanques de los dos jugadores no se vacían) y Bot de J1 y de J2 (— · Fácil · Normal · Difícil · Muñeco, con los puntos y el maniquí del menú).
+- El Bot de un truco toma el control de ese lugar aunque tenga dispositivo; con "—" el lugar vuelve a su dispositivo o a lo que eligió el menú.
+- **Vista**: Estadísticas, Fluidos, Velocidades, Fuerzas, Columnas, Bots y Terreno; las estadísticas, si están encendidas, van debajo de las filas.
+- Navegación: ↑ ↓ cambian de fila, ◀ ▶ o A cambian el valor (el selector de bot se queda en sus extremos y atenúa la flecha), B o el mismo botón cierran. Abajo, una barra de ayuda con los glifos del dispositivo en uso.
+
+### 3.13 Ajustes
+Se abre desde la fila **Ajustes** (engranaje) del menú principal, entre Controles y ▶, y del menú de pausa, entre Controles y Menú; B vuelve a donde se entró con el foco en esa fila, y Start no hace nada. Pantalla con velo lateral (el escenario o la partida congelada se ve a la derecha, así los cambios de Gráficos se ven en vivo) y dos pestañas con palabra, **Audio** y **Gráficos**, que se cambian con LB/RB (Q/E de respaldo). Al entrar: pestaña Audio con el foco en su primera fila; cada pestaña recuerda su fila mientras la pantalla está abierta. Debajo de las filas, la descripción de la fila enfocada. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §4.
+- **Audio:** Música y Efectos, de 0 a 100 % en pasos de 5 % (con repetición al mantener). 100 % es la mezcla de siempre y el control solo baja; la ganancia sigue una curva cuadrática para que los pasos bajos se noten. La música sigue sonando mientras se ajusta y cada paso de Efectos suena un golpe de prueba con el volumen nuevo. Los sonidos de interfaz siguen al volumen de Efectos.
+- **Gráficos:** fila Calidad (Baja · Media · Alta · Personalizada) y un interruptor por efecto (materiales de plataformas, luz dinámica, robots de metal, refracción del agua, brillo de la lava, fondo con parallax) más Resolución de efectos (Completa o Reducida, que siempre muestra "Menos nitidez"). Baja, Media y Alta reescriben los siete efectos; tocar uno solo deja la combinación y, si no coincide con un preset, Calidad pasa a Personalizada (no se elige con las flechas). Por defecto Alta, que es todo encendido con resolución completa y lo que el juego dibuja sin tocar nada. Cada cambio se aplica al instante, sin recargar. Apagado: las plataformas se ven de un solo tono, los robots sin reflejos de metal, sin luces puntuales (queda la luz general), sin deformación detrás del agua, sin halo alrededor de la lava y sin las capas del fondo (queda el cielo). Los materiales apagados alcanzan a las plataformas y a las cajas. La luz, el parallax y los robots de metal apagados ahorran su costo entero; la refracción y el halo de la lava apagados solo cambian lo que se ve, porque el agua y la lava se siguen dibujando con su filtro (#407).
+- La elección se recuerda entre sesiones; sin almacenamiento disponible, el juego arranca en Alta y 100 %.
+- Navegación: ↑ ↓ fila (con repetición), ◀ ▶ cambian el valor (el deslizador ±5 %, el interruptor alterna), A alterna un interruptor o avanza Calidad y Resolución (en un deslizador no hace nada).
 ## 4. Sonidos de interfaz
 
 Archivos en `audio/ui/` (los `menu_*.wav` no se usan). Un solo sonido de interfaz a la vez: uno nuevo corta al anterior. La navegación con repetición suena como mucho una vez cada 70 ms. Volumen de interfaz −6 dB respecto de los golpes.
@@ -210,8 +234,8 @@ Archivos en `audio/ui/` (los `menu_*.wav` no se usan). Un solo sonido de interfa
 | Evento | Sonido |
 |---|---|
 | Mover el foco (fila en menú, llamada en controles) | `ui_select` |
-| Cambiar un valor de selector (◀ ▶) | `ui_submit1` |
-| Cambiar de pestaña en controles (LB/RB) | `ui_submit2` |
+| Cambiar un valor de selector (◀ ▶) o de Ajustes | `ui_submit1` (en Efectos lo reemplaza el golpe de prueba `hit`) |
+| Cambiar de pestaña en controles o en Ajustes (LB/RB) | `ui_submit2` |
 | Abrir controles o pasar a la asignación (A sobre la fila-enlace o ▶) | `ui_confirm` |
 | Volver (B, Esc, `i-home` en fin de partida) | `ui_back` |
 | Empezar la partida (Start en la asignación) y revancha | `ui_play` |

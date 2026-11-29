@@ -181,7 +181,7 @@ test("al cambiar de ronda no quedan Graphics huérfanos: las vistas viejas se de
     game.frames(SETTLE_FRAMES);
     const { players, scene } = game.state;
     const old = players.map((player) => ({ view: player.rag.view, effects: player.painter.effects.graphics }));
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.frames(SETTLE_FRAMES);
     for (const { view, effects } of old) {
         assert.equal(view.destroyed, true, "la vista vieja se destruye");

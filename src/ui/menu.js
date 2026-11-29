@@ -2,8 +2,8 @@ import { clamp } from "../core/math/scalar.js";
 
 /**
  * Menú principal (#154) como datos. Cada fila tiene `id`, `label` y sus `values` (`id`, `label`, y opcionalmente
- * `disabled` con su `note`); `default` es el `id` inicial. Las filas `controls` y `play` no tienen valores: al
- * confirmarlas se abren la pantalla de controles (`HelpScreen`) o la de asignación (`ControlsScreen`). Las filas van
+ * `disabled` con su `note`); `default` es el `id` inicial. Las filas `controls`, `settings` y `play` no tienen valores: al
+ * confirmarlas se abren la pantalla de controles (`HelpScreen`), la de ajustes (`SettingsScreen`) o la de asignación (`ControlsScreen`). Las filas van
  * en el orden en que se dibujan (docs/design/18-interfaz.md §3.1); el `label` es el nombre de la fila para los datos y
  * el menú dibuja íconos.
  * `storageKey` es la clave de `localStorage` donde se recuerda la última elección; se le sube la versión cuando cambia un default
@@ -19,6 +19,7 @@ export const MENU = {
             values: [
                 { id: "classic", label: "Clásico" },
                 { id: "infinite", label: "Infinito" },
+                { id: "sandbox", label: "Sandbox" },
             ],
         },
         {
@@ -33,13 +34,14 @@ export const MENU = {
             ],
         },
         { id: "controls", label: "Controles", values: [] },
+        { id: "settings", label: "Ajustes", values: [] },
         { id: "play", label: "Jugar", values: [] },
     ],
 };
 
 /**
  * Menú de pausa (#82) como datos, con la misma forma que `MENU`: ninguna fila tiene valores, así que al confirmar
- * devuelven su `id` ("resume", "controls" o "quit"). `start` es el índice de la fila donde empieza el cursor.
+ * devuelven su `id` ("resume", "controls", "settings" o "quit"). `start` es el índice de la fila donde empieza el cursor.
  */
 export const PAUSE = {
     storageKey: "ragdoll-fluidos.pause.v1",
@@ -47,6 +49,7 @@ export const PAUSE = {
     rows: [
         { id: "resume", label: "Continuar", values: [] },
         { id: "controls", label: "Controles", values: [] },
+        { id: "settings", label: "Ajustes", values: [] },
         { id: "quit", label: "Menú", values: [] },
     ],
 };
@@ -120,8 +123,8 @@ export class Menu {
     }
 
     /**
-     * Aplica las intenciones de un frame; devuelve "play" o "controls" al confirmar sobre la fila de jugar o de
-     * controles, y `null` en el resto.
+     * Aplica las intenciones de un frame; devuelve el `id` de la fila ("play", "controls" o "settings") al confirmar sobre una fila sin valores,
+     * y `null` en el resto.
      * @param {{ x: number, y: number, confirm: boolean, back: boolean }} intent
      */
     update({ x = 0, y = 0, confirm = false }) {

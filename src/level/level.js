@@ -60,6 +60,8 @@ export const LEVEL = {
     spawns: [{ x: 7.5, flipX: false }, { x: 48.5, flipX: true }],
     /** Verdadero si los ítems del mapa aparecen dentro de cajas físicas rompibles (`src/level/crates.js`). */
     crates: true,
+    /** Verdadero si la vida en 0 deja al robot en nocaut en vez de eliminarlo (`ActiveRagdoll.knocksOut`); en Clásico elimina. */
+    knocksOut: false,
     /** Puntos de aparición de armas: centro del ícono (0,6 m sobre la cara superior de la plataforma) y `weapon` = id de `FLUID`. */
     pickups: [
         { x: 28, y: 14.2, weapon: FLUID.ACID },

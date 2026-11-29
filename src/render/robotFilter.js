@@ -4,7 +4,7 @@ import { BASE_LIGHT_FUNCTIONS, LIGHT_FUNCTIONS, LIGHT_MAP_FUNCTIONS, applyLights
 import { createLightMapUniforms, lightMapSource } from "./lightMap.js";
 import { glslColor, glslFloat } from "./surfaceFilter.js";
 import { FILTER_VERTEX } from "./thresholdFilter.js";
-import { RENDER_QUALITY } from "./renderQuality.js";
+import { RENDER_QUALITY, trackResolutionFilter } from "./renderQuality.js";
 
 /**
  * Filtro de los robots (`docs/design/13-arte.md` §13.4): un solo `PIXI.Filter` sobre la capa de robots que los muestra como
@@ -134,7 +134,7 @@ void main(void)
  * @returns {PIXI.Filter}
  */
 export function createRobotFilter() {
-    return new PIXI.Filter({
+    return trackResolutionFilter(new PIXI.Filter({
         glProgram: PIXI.GlProgram.from({ vertex: FILTER_VERTEX, fragment: ROBOT_FRAGMENT, name: SHADER_NAME }),
         resolution: RENDER_QUALITY.filterResolution,
         antialias: RENDER_QUALITY.filterAntialias,
@@ -148,7 +148,7 @@ export function createRobotFilter() {
                 ...createLightMapUniforms(),
             },
         },
-    });
+    }));
 }
 
 /**

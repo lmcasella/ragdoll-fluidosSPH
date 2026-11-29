@@ -39,6 +39,7 @@ export class Scene {
             this.overlayLayer,
         );
         this.lightMapPass = new LightMapPass({ world: this.world, casters: [this.levelLayer] });
+        this.lightMapEnabled = true;
     }
 
     /**
@@ -55,8 +56,20 @@ export class Scene {
      * @param {{data: Float32Array, count: number}} lightSet luces de `createLightSet`
      */
     renderLightMap(camera, lightSet) {
+        if (!this.lightMapEnabled) return;
         const { renderer } = this.application;
         this.lightMapPass.render(renderer, { width: renderer.screen.width, height: renderer.screen.height, camera, lightSet });
+    }
+
+    /**
+     * Enciende o apaga el pase del mapa de luz. Apagado no se dibuja ni la oclusión ni el mapa (el costo desaparece) y el mapa
+     * queda en negro, que es lo que leen los filtros sin luces.
+     * @param {boolean} enabled
+     */
+    setLightMapEnabled(enabled) {
+        if (enabled === this.lightMapEnabled) return;
+        this.lightMapEnabled = enabled;
+        if (!enabled) this.lightMapPass.clear(this.application.renderer);
     }
 
     /**

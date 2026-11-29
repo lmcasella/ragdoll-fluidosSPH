@@ -18,6 +18,9 @@
     --text-3: #737889;
     --focus: #ffd84a;
     --focus-ink: #1d1600;
+    --on: #6bd66b;
+    --steel-hi: rgba(255, 255, 255, 0.07);
+    --panel-ink: #0b0c13;
     --danger: #ff3dc8;
     --hazard: #ffcc44;
     --flood: #40dcff;

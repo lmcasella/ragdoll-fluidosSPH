@@ -68,9 +68,9 @@
     align-items: center;
     gap: calc(14 * var(--u));
     padding: 0 calc(20 * var(--u));
-    background: var(--panel);
+    background: linear-gradient(var(--steel-hi), transparent 40%), var(--panel);
     border: calc(3 * var(--u)) solid var(--line);
-    border-radius: calc(12 * var(--u));
+    border-radius: calc(4 * var(--u));
     transition: border-color 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.12s ease-out;
 }
 .screens .m-map {
@@ -236,9 +236,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--panel);
+    background: linear-gradient(var(--steel-hi), transparent 40%), var(--panel);
     border: calc(3 * var(--u)) solid var(--line);
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(4 * var(--u));
     color: var(--text-2);
 }
 .screens .seg .ic {
@@ -249,6 +249,244 @@
     background: var(--focus);
     border-color: var(--focus);
     color: var(--focus-ink);
+}
+
+.screens .settings .veil-side {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(6, 7, 11, 0.92) 0 calc(900 * var(--u)), rgba(6, 7, 11, 0.55) calc(1100 * var(--u)), rgba(6, 7, 11, 0.15) calc(1500 * var(--u)));
+}
+.screens .settings .tabs {
+    left: calc(120 * var(--u));
+    translate: none;
+    top: calc(64 * var(--u));
+}
+.screens .settings .seg {
+    width: auto;
+    gap: calc(12 * var(--u));
+    padding: 0 calc(22 * var(--u));
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-size: calc(28 * var(--u));
+    transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.screens .settings .sbody {
+    position: absolute;
+    left: calc(120 * var(--u));
+    top: calc(160 * var(--u));
+    width: calc(840 * var(--u));
+}
+.screens .settings .spanel {
+    display: flex;
+    flex-direction: column;
+    gap: calc(8 * var(--u));
+}
+.screens .settings .spanel.enter {
+    animation: ui-settings-enter 0.12s ease-out;
+}
+.screens .settings .srow {
+    height: calc(64 * var(--u));
+    padding: 0 calc(20 * var(--u)) 0 calc(18 * var(--u));
+}
+.screens .settings .srow.tall {
+    height: calc(88 * var(--u));
+}
+.screens .settings .srow .ricon .ic {
+    width: calc(32 * var(--u));
+    height: calc(32 * var(--u));
+}
+.screens .settings .lbl {
+    flex: 1;
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: calc(28 * var(--u));
+    line-height: 1;
+    color: var(--text);
+    white-space: nowrap;
+}
+.screens .settings .sdiv {
+    height: calc(2 * var(--u));
+    margin: calc(8 * var(--u)) 0;
+    background: var(--line);
+}
+.screens .settings .slider {
+    display: flex;
+    align-items: center;
+    gap: calc(18 * var(--u));
+}
+.screens .settings .track {
+    position: relative;
+    width: calc(400 * var(--u));
+    height: calc(14 * var(--u));
+    background: rgba(255, 255, 255, 0.07);
+    border: calc(2 * var(--u)) solid var(--line-2);
+}
+.screens .settings .track .fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: var(--text-2);
+}
+.screens .settings .track .ticks {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2 * var(--u)), rgba(0, 0, 0, 0.65) calc(10% - 2 * var(--u)) 10%);
+}
+.screens .settings .track .knob {
+    position: absolute;
+    top: 50%;
+    width: calc(10 * var(--u));
+    height: calc(30 * var(--u));
+    translate: -50% -50%;
+    background: var(--text);
+    border-radius: calc(2 * var(--u));
+}
+.screens .settings .mrow.focus .track .fill {
+    background: var(--focus);
+}
+.screens .settings .mrow.focus .track .knob {
+    background: var(--focus);
+    box-shadow: 0 0 0 calc(3 * var(--u)) rgba(255, 216, 74, 0.25);
+}
+.screens .settings .pct {
+    width: calc(96 * var(--u));
+    text-align: right;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: calc(36 * var(--u));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.screens .settings .pct small {
+    margin-left: calc(2 * var(--u));
+    font-size: calc(20 * var(--u));
+    color: var(--text-2);
+}
+.screens .settings .pct.zero {
+    color: var(--text-3);
+}
+.screens .settings .switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: calc(72 * var(--u));
+    height: calc(36 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--panel-3);
+    border: calc(2 * var(--u)) solid var(--line-2);
+    transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+}
+.screens .settings .switch::after {
+    content: "";
+    position: absolute;
+    top: calc(4 * var(--u));
+    left: calc(4 * var(--u));
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+    border-radius: 50%;
+    background: var(--text-3);
+    transition: left 0.12s ease-out, background-color 0.12s ease-out;
+}
+.screens .settings .switch.on {
+    background: var(--on);
+    border-color: var(--on);
+}
+.screens .settings .switch.on::after {
+    left: calc(40 * var(--u));
+    background: var(--panel-ink);
+}
+.screens .settings .presets {
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+}
+.screens .settings .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(48 * var(--u));
+    min-width: calc(104 * var(--u));
+    padding: 0 calc(14 * var(--u));
+    border: calc(2 * var(--u)) solid var(--line-2);
+    border-radius: calc(4 * var(--u));
+    color: var(--text-2);
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-size: calc(24 * var(--u));
+    line-height: 1;
+}
+.screens .settings .pill.cur {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--panel-ink);
+}
+.screens .settings .mrow.focus .pill.cur {
+    background: var(--focus);
+    border-color: var(--focus);
+    color: var(--focus-ink);
+}
+.screens .settings .pill.custom {
+    border-style: dashed;
+    opacity: 0.35;
+}
+.screens .settings .pill.custom.cur {
+    border-style: solid;
+    opacity: 1;
+}
+.screens .settings .valsel {
+    display: flex;
+    align-items: center;
+    gap: calc(14 * var(--u));
+}
+.screens .settings .valsel .v {
+    min-width: calc(150 * var(--u));
+    text-align: center;
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-size: calc(26 * var(--u));
+    line-height: 1;
+}
+.screens .settings .warn {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+    padding: calc(6 * var(--u)) calc(10 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: calc(20 * var(--u));
+    line-height: 1;
+}
+.screens .settings .warn .ic {
+    width: calc(22 * var(--u));
+    height: calc(22 * var(--u));
+}
+.screens .settings .desc {
+    margin-top: calc(16 * var(--u));
+    padding-left: calc(21 * var(--u));
+    border-left: calc(3 * var(--u)) solid var(--line-2);
+    font-family: var(--font-ui);
+    font-weight: 500;
+    font-size: calc(24 * var(--u));
+    line-height: 1.3;
+    color: var(--text-2);
+}
+.screens .settings .hintbar {
+    left: calc(120 * var(--u));
+    justify-content: flex-start;
+}
+@keyframes ui-settings-enter {
+    from {
+        opacity: 0;
+        translate: 0 calc(6 * var(--u));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .screens .settings .spanel.enter {
+        animation: none;
+    }
 }
 .screens .padbody,
 .screens .kbbody {

@@ -41,3 +41,14 @@ export function hashToUnit(seed) {
     mixed = Math.imul(mixed ^ (mixed >>> HASH_SHIFT_SECOND), HASH_MULTIPLIER_SECOND);
     return ((mixed ^ (mixed >>> HASH_SHIFT_FIRST)) >>> 0) / UINT32_RANGE;
 }
+
+/** Cantidad de semillas distintas: los enteros sin signo de 32 bits. */
+const SEED_RANGE = 2 ** 32;
+
+/**
+ * Semilla aleatoria para `createSeededRandom` cuando no se fija una (`?seed=N` la fija para reproducir una partida).
+ * @returns {number} entero sin signo de 32 bits
+ */
+export function randomSeed() {
+    return (Math.random() * SEED_RANGE) >>> 0;
+}

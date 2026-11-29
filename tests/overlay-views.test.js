@@ -11,7 +11,7 @@ const { WEAPONS } = await import("../src/combat/weapons.js");
 const { tintOf } = await import("../src/core/color.js");
 const { AimLaserView } = await import("../src/render/aimLaserView.js");
 const { HitEffectsView, HIT_FX } = await import("../src/render/hitEffectsView.js");
-const { WeaponWheelView, WHEEL_RADII } = await import("../src/render/weaponWheelView.js");
+const { WeaponWheelView, wheelCenter } = await import("../src/render/weaponWheelView.js");
 
 const SETTLE_FRAMES = 5;
 const WATCH_FRAMES = 60;
@@ -102,31 +102,32 @@ test("la rueda de armas se abre con LB mantenido, tiene un sector por arma y se 
     game.frames(WHEEL_HOLD_FRAMES);
     const wheel = weaponWheelView.wheels[0];
     assert.equal(wheel.node.visible, true);
-    assert.equal(wheel.graphics.arcs, 2 * WEAPONS.length, "dos arcos por sector");
-    assert.equal(wheel.labels.filter((label) => label.visible).length, WEAPONS.length);
-    assert.deepEqual(wheel.labels.map((label) => label.text), WEAPONS.map((weapon) => weapon.name[0]));
+    const visibleGlyphs = [...wheel.glyphs.values()].filter((glyph) => glyph.visible);
+    assert.equal(visibleGlyphs.length, WEAPONS.length, "un ícono por arma");
     assert.equal(weaponWheelView.wheels[1].node.visible, false, "la del otro jugador sigue cerrada");
     game.setPad(0);
     game.frames(SETTLE_FRAMES);
     assert.equal(wheel.node.visible, false);
 });
 
-test("la rueda marca el arma equipada con borde blanco y agranda el sector apuntado", () => {
+test("la rueda tiñe distinto el ícono apuntado, tiene tamaño fijo con cualquier zoom y reutiliza sus gráficos", () => {
     installFakePixi();
-    const view = new WeaponWheelView({ parent: new PIXI.Container(), pixelsPerMeter: PIXELS_PER_METER, playerCount: 1 });
+    const camera = { scale: { x: 1 }, position: { x: 0, y: 0 } };
+    const view = new WeaponWheelView({ parent: new PIXI.Container(), world: camera, playerTints: [0x5468ff] });
     const entries = [
-        { name: "Agua", color: [90, 170, 255], fill: 1, equipped: true },
-        { name: "Lava", color: [255, 80, 20], fill: 0.5, equipped: false },
+        { icon: "agua", color: [90, 170, 255], fill: 1, equipped: true },
+        { icon: "lava", color: [255, 80, 20], fill: 0.5, equipped: false },
     ];
-    view.show(0, 3, 4, entries, 1);
-    const { graphics } = view.wheels[0];
-    assert.equal(graphics.strokes[0].color, "#ffffff");
-    assert.ok(graphics.strokes[0].width > graphics.strokes[1].width);
-    const FILLS_PER_SECTOR = 3;
-    assert.ok(graphics.fills[FILLS_PER_SECTOR].alpha > graphics.fills[0].alpha, "el sector apuntado es más opaco (cada sector rellena el sector y dos barras)");
-    assert.ok(WHEEL_RADII.selected > WHEEL_RADII.outer);
+    const screen = { x: 960, y: 540, width: 1920, height: 1080 };
+    view.show(0, screen, entries, 1);
+    const wheel = view.wheels[0];
+    assert.notEqual(wheel.glyphs.get("lava").tint, wheel.glyphs.get("agua").tint, "el ícono apuntado cambia de tinte");
+    const screenScale = wheel.node.scale.x * camera.scale.x;
+    const ZOOMED_IN = 2;
+    camera.scale.x = ZOOMED_IN;
     const built = PIXI.Graphics.constructed;
-    view.show(0, 3, 4, entries, 0);
+    view.show(0, screen, entries, 0);
+    assert.equal(wheel.node.scale.x * camera.scale.x, screenScale, "mismo tamaño en pantalla con otro zoom");
     assert.equal(PIXI.Graphics.constructed, built, "volver a mostrar reutiliza los gráficos");
 });
 
@@ -161,4 +162,18 @@ test("los golpes se dibujan con su alfa decreciente y los vencidos se descartan 
     assert.equal(graphics.moveTos, HIT_FX.block.rays, "un rayo por línea del bloqueo");
     const blockProgress = HIT_FX.hit.time / 2 / HIT_FX.block.time;
     assert.ok(Math.abs(graphics.strokes[0].alpha - (1 - blockProgress)) < 1e-9, "el bloqueo se dibuja primero y con su alfa");
+});
+
+test("junto al borde la rueda se corre para entrar entera, y el centro corrido es el mismo para el dibujo y el mouse", () => {
+    installFakePixi();
+    const camera = { scale: { x: 1 }, position: { x: 0, y: 0 } };
+    const view = new WeaponWheelView({ parent: new PIXI.Container(), world: camera, playerTints: [0x5468ff] });
+    const nearRightEdge = { x: 1910, y: 540, width: 1920, height: 1080 };
+    const center = wheelCenter(nearRightEdge);
+    assert.ok(center.x < nearRightEdge.x, "se corre hacia adentro");
+    assert.equal(center.y, nearRightEdge.y);
+    view.show(0, nearRightEdge, [{ icon: "agua", color: [90, 170, 255], fill: 1, equipped: true }], -1);
+    assert.equal(view.wheels[0].node.position.x, center.x, "el dibujo usa el mismo centro (sin zoom ni corrimiento de cámara)");
+    const centered = { x: 960, y: 540, width: 1920, height: 1080 };
+    assert.deepEqual(wheelCenter(centered), { x: 960, y: 540 }, "lejos de los bordes queda sobre el torso");
 });

@@ -27,34 +27,35 @@ test("la pantalla de controles se abre desde la fila Controles, cambia de pesta�
     const game = await loadGame({ intro: true });
     game.setPad(0);
     game.frames(3);
-    const { menu, screens, ayuda } = game.state;
+    const { menu, screens, helpScreen } = game.state;
     assert.equal(game.hudTexts.length, 0, "ya no se dibuja texto de ayuda en el canvas");
     assert.ok(screens.help.el.hidden);
 
+    tap(game, stick(0, -1));
     tap(game, stick(0, -1));
     assert.equal(MENU.rows[menu.cursor].id, "controls");
     tap(game, { buttons: [A] });
     assert.ok(!screens.help.el.hidden, "A sobre la fila abre la pantalla");
     assert.ok(screens.menu.el.hidden && screens.assign.el.hidden);
     assert.equal(game.state.match.state, "title");
-    assert.equal(ayuda.view.tab, "pad");
+    assert.equal(helpScreen.view.tab, "pad");
     assert.ok(screens.help.tabs.pad.classes.has("on") && !screens.help.tabs.keyboard.classes.has("on"));
     assert.ok(!screens.help.bodies.pad.hidden && screens.help.bodies.keyboard.hidden);
 
     tap(game, { buttons: [RB] });
-    assert.equal(ayuda.view.tab, "keyboard");
+    assert.equal(helpScreen.view.tab, "keyboard");
     assert.ok(screens.help.tabs.keyboard.classes.has("on"));
     assert.ok(screens.help.bodies.pad.hidden && !screens.help.bodies.keyboard.hidden);
     tap(game, { buttons: [RB] });
-    assert.equal(ayuda.view.tab, "keyboard", "no pasa de la última pestaña");
+    assert.equal(helpScreen.view.tab, "keyboard", "no pasa de la última pestaña");
     tap(game, { buttons: [LB] });
-    assert.equal(ayuda.view.tab, "pad");
+    assert.equal(helpScreen.view.tab, "pad");
 
     tap(game, { buttons: [B] });
     assert.ok(screens.help.el.hidden && !screens.menu.el.hidden, "B vuelve al menú");
     assert.equal(MENU.rows[menu.cursor].id, "controls", "con el foco donde estaba");
-    ayuda.open();
-    assert.equal(ayuda.view.tab, "pad");
+    helpScreen.open();
+    assert.equal(helpScreen.view.tab, "pad");
 });
 
 test("la pantalla de controles muestra las acciones del gamepad con una palabra y la tarjeta única del teclado de J1", () => {
@@ -76,7 +77,7 @@ test("la pantalla de controles muestra las acciones del gamepad con una palabra 
 test("la ayuda de controles no está en la partida", async () => {
     globalThis.location = { search: "" };
     const game = await loadGame({ intro: true });
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.state.match.state = "playing";
     game.frames(3);
     assert.ok(game.state.screens.root.hidden);

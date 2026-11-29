@@ -5,14 +5,20 @@ import {
 } from "./lib/ragimporter.js";
 import { ActiveRagdoll } from "./src/ragdoll/ActiveRagdoll.js";
 import { Input } from "./src/input/Input.js";
+import { randomSeed } from "./src/core/math/random.js";
 import { Bot, botConfig } from "./src/ai/bot.js";
 import { Menu, ControlsScreen, HelpScreen, PAUSE } from "./src/ui/menu.js";
 import { Camera } from "./src/render/camera.js";
 import { createScene } from "./src/render/scene.js";
 import { LevelView } from "./src/render/levelView.js";
 import { BackgroundView } from "./src/render/backgroundView.js";
-import { createLiquidFilter, updateLiquidFilter } from "./src/render/liquidFilter.js";
+import { createLiquidFilter, setLiquidFilterGlow, setLiquidFilterRefraction, updateLiquidFilter } from "./src/render/liquidFilter.js";
+import { FILTER_RESOLUTIONS, setFilterResolution } from "./src/render/renderQuality.js";
+import { Settings } from "./src/settings/settings.js";
+import { SettingsScreen } from "./src/ui/settingsScreen.js";
 import { LEVEL, buildLevel } from "./src/level/level.js";
+import { SANDBOX } from "./src/level/sandbox.js";
+import { Puddles } from "./src/level/puddles.js";
 import { OneWayPlatforms } from "./src/level/platforms.js";
 import { BreakablePlatforms } from "./src/level/breakable.js";
 import { Flood, RisingFlood, supportHeight } from "./src/water/flood.js";
@@ -26,6 +32,7 @@ import { Viscosity } from "./src/fluids/viscosity.js";
 import { Adhesion } from "./src/fluids/adhesion.js";
 import { Buoyancy } from "./src/water/buoyancy.js";
 import { Debug } from "./src/core/debug.js";
+import { Cheats } from "./src/cheats/cheats.js";
 import { consumeFixedSteps, MAX_STEPS_PER_FRAME } from "./src/core/fixedStep.js";
 import { MATERIALS } from "./src/fluids/materials.js";
 import { Match, GO_TIME } from "./src/match/round.js";
@@ -52,6 +59,7 @@ import {
     cycleWeapon,
     equipLoadout,
     LOADOUT,
+    refillTanks,
     wheelSector,
     wheelWeapon,
 } from "./src/combat/weapons.js";
@@ -66,7 +74,7 @@ import { PickupView } from "./src/render/pickupView.js";
 import { CrateView } from "./src/render/crateView.js";
 import { AimLaserView } from "./src/render/aimLaserView.js";
 import { HitEffectsView } from "./src/render/hitEffectsView.js";
-import { WeaponWheelView, WHEEL_RADII } from "./src/render/weaponWheelView.js";
+import { WeaponWheelView, wheelCenter, wheelInnerRadius } from "./src/render/weaponWheelView.js";
 import { DebugView } from "./src/render/debugView.js";
 import { DebugPanel } from "./src/ui/debugPanel.js";
 import { BenchPanel } from "./src/ui/benchPanel.js";
@@ -167,11 +175,26 @@ const robotTextures = await loadRobotTextures();
 
 const gameContainer = document.getElementById("gameContainer");
 const scene = await createScene({ container: gameContainer, width: window.innerWidth, height: window.innerHeight });
-const debugPanel = new DebugPanel(document, gameContainer);
+const settings = new Settings({ storage: menuStorage() });
+
+/** Aplica a un filtro de capa de líquido los efectos de Ajustes que le tocan: la refracción del agua y el brillo de la lava. */
+function applyLiquidEffects(filter, kind) {
+    const look = lookOf(kind);
+    if (kind === FLUID.WATER) setLiquidFilterRefraction(filter, settings.get("refraction") ? look.refraction : 0);
+    if (kind === FLUID.LAVA) setLiquidFilterGlow(filter, settings.get("lavaGlow") ? look.glow : 0);
+}
+
+/** Filtro de la capa de líquido de `kind`, creado con los efectos de Ajustes que valen ahora. */
+function createLayerFilter(kind) {
+    const filter = createLiquidFilter(lookOf(kind));
+    applyLiquidEffects(filter, kind);
+    return filter;
+}
+
 const fluidLayers = new FluidLayers({
     renderer: scene.application.renderer,
     parent: scene.fluidParent,
-    createFilter: (kind) => createLiquidFilter(lookOf(kind)),
+    createFilter: createLayerFilter,
     updateFilter: updateLiquidFilter,
     pixelsPerMeter: PIXELS_PER_METER,
 });
@@ -207,11 +230,22 @@ const gravity = new Box2D.b2Vec2(0, -GRAVITY);
 const world = new Box2D.b2World(gravity);
 Box2D.destroy(gravity);
 const platforms = new OneWayPlatforms(world);
-let classic = buildLevel(world, LEVEL, { platforms });
+
+/** Mapas de nivel fijo (los arma `buildLevel` desde su tabla), por el `id` del menú; Infinito se genera aparte (`Climb`). */
+const STATIC_MAPS = { classic: LEVEL, sandbox: SANDBOX };
+
+let staticData = LEVEL;
+let staticMap = buildLevel(world, staticData, { platforms });
 let climb = null;
 let currentMap = "classic";
 const breakable = new BreakablePlatforms(platforms);
-classic.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+staticMap.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+
+/** Tabla del mapa en juego: la de Infinito o la del mapa fijo actual. */
+const activeMapData = () => (climb ? CLIMB : staticData);
+
+/** Datos de los sólidos del mapa en juego (`{ solids }`), para el bot y el dibujo. */
+const levelData = () => (climb ? climb.level : staticData);
 const raycaster = getRaycaster(world);
 
 /** Caja de trabajo de lowestPoint: se reutiliza para no crear objetos. */
@@ -270,7 +304,7 @@ function spawnRobot(spawn) {
         spawnOnGround(robotRag.def, spawn.x, spawn.y),
         spawn.flipX,
     );
-    robot.knocksOut = climb !== null;
+    robot.knocksOut = activeMapData().knocksOut;
     equipLoadout(robot, climb ? CLIMB.loadout : LOADOUT);
     return robot;
 }
@@ -283,26 +317,31 @@ let inputs = input.poll();
 let controls = inputs;
 const jumpPending = players.map(() => false);
 const bots = new Map();
+const cheats = new Cheats();
 /** Verdadero con `?bench=1`: el modo de medición (`src/bench/`) corre solo una serie de escenas; sin él no se crea nada. */
 const benchMode = new URLSearchParams(globalThis.location?.search ?? "").get("bench") === "1";
 const botParam = new URLSearchParams(globalThis.location?.search ?? "").get("bot");
 const urlBots = botParam === null ? null : botParam.split(",").map((n) => Number(n) - 1).filter((k) => k >= 0 && k < players.length);
 const menu = new Menu({ storage: menuStorage() });
-const asignacion = new ControlsScreen({ storage: menuStorage() });
-const ayuda = new HelpScreen();
-const pausa = new Menu({ table: PAUSE });
-let pantalla = "menu";
-let pausaPantalla = "menu";
+const controlsAssignment = new ControlsScreen({ storage: menuStorage() });
+const helpScreen = new HelpScreen();
+const settingsScreen = new SettingsScreen(settings);
+const pauseMenu = new Menu({ table: PAUSE });
+let menuScreen = "menu";
+let pauseScreen = "menu";
 let uiNow = 0;
 let uiDevice = "pad";
 let uiScreen = null;
 let knownDevices = null;
 
-/** Pantalla de interfaz visible: `menu`, `controles`, `asignacion`, `pausa`, `pausa-controles`, `final` (fin de partida) o `null` durante la partida. */
-const pantallaActual = () => {
-    if (match.state === "title") return pantalla;
+/**
+ * Pantalla de interfaz visible: `menu`, `controles`, `settings`, `asignacion`, `pausa`, `pausa-controles`, `pausa-settings`,
+ * `final` (fin de partida) o `null` durante la partida.
+ */
+const currentScreen = () => {
+    if (match.state === "title") return menuScreen;
     if (match.state === "matchOver") return "final";
-    if (match.state === "paused") return pausaPantalla === "menu" ? "pausa" : "pausa-controles";
+    if (match.state === "paused") return pauseScreen === "menu" ? "pausa" : `pausa-${pauseScreen}`;
     return null;
 };
 
@@ -315,23 +354,62 @@ function menuStorage() {
     }
 }
 
-/** Quita todos los bots y devuelve sus jugadores a sus dispositivos. */
-function quitarBots() {
+/** Quita todos los bots y devuelve sus jugadores a sus dispositivos; en el título no hay bots, y los de los trucos vuelven al empezar la partida. */
+function removeBots() {
     bots.clear();
     players.forEach((_, k) => input.setVirtualPad(k, null));
+    appliedCheatBots = players.map(() => null);
 }
 
 /** Semilla de los bots: `?seed=N` en la URL la fija para reproducir una partida; si no, es aleatoria. El modo de medición usa `BENCH.seed`. */
 const botSeed = benchMode ? BENCH.seed : Number.parseInt(new URLSearchParams(globalThis.location?.search ?? "").get("seed") ?? "", 10);
 
-/** Deja un bot en cada jugador de `ks`, con el preset de su dificultad. */
-function ponerBots(ks, difficulty) {
-    quitarBots();
-    const config = botConfig(difficulty);
-    for (const k of ks) {
-        const seed = Number.isFinite(botSeed) ? botSeed + k : (Math.random() * 2 ** 32) >>> 0;
-        bots.set(k, new Bot({ k, world, config, seed, level: climb ? climb.level : LEVEL }));
+/** Lugares de bot que eligió el menú: `playerIndices` son los jugadores y `difficulty` el preset de todos ellos. */
+let menuBotSeats = { playerIndices: [], difficulty: null };
+
+/** Dificultad de truco de cada jugador (`cheats.botDifficulty`) que ya está aplicada a `bots`. */
+let appliedCheatBots = players.map(() => null);
+
+/** Pone en el lugar `k` un bot con el preset de `difficulty`. */
+function seatBot(k, difficulty) {
+    const seed = Number.isFinite(botSeed) ? botSeed + k : randomSeed();
+    bots.set(k, new Bot({ k, world, config: botConfig(difficulty), seed, level: levelData() }));
+}
+
+/** Deja en el lugar `k` el bot del truco o, si no hay, el del menú; sin ninguno, el jugador vuelve a su dispositivo. */
+function seatPlayerBot(k) {
+    const difficulty = cheats.botDifficulty(k) ?? (menuBotSeats.playerIndices.includes(k) ? menuBotSeats.difficulty : null);
+    if (difficulty === null) {
+        bots.delete(k);
+        input.setVirtualPad(k, null);
+        return;
     }
+    seatBot(k, difficulty);
+}
+
+/** Deja un bot en cada jugador de `playerIndices`, con el preset de su dificultad, y encima los bots de los trucos. */
+function seatBots(playerIndices, difficulty) {
+    removeBots();
+    menuBotSeats = { playerIndices, difficulty };
+    players.forEach((_, k) => seatPlayerBot(k));
+    appliedCheatBots = players.map((_, k) => cheats.botDifficulty(k));
+}
+
+/** Aplica el modo dios de los trucos a cada robot; se llama en cada frame, también con el menú de debug abierto. */
+function applyGodMode() {
+    players.forEach((player, k) => {
+        player.invulnerable = cheats.godMode(k);
+    });
+}
+
+/** Rehace el bot de cada lugar cuyo truco de bot cambió desde el último frame. */
+function applyCheatBots() {
+    players.forEach((_, k) => {
+        const difficulty = cheats.botDifficulty(k);
+        if (difficulty === appliedCheatBots[k]) return;
+        appliedCheatBots[k] = difficulty;
+        seatPlayerBot(k);
+    });
 }
 
 const particleSystem = createParticleSystem(world, SHOT_SYSTEM);
@@ -339,7 +417,6 @@ const particleSystem = createParticleSystem(world, SHOT_SYSTEM);
 const store = new ParticleStore(particleSystem, SHOT_SYSTEM);
 const lightSet = createLightSet();
 const robotFilter = createRobotFilter();
-scene.ragdollLayer.filters = [robotFilter];
 const lightSourceOfKind = buildKindSources({ lava: FLUID.LAVA, acid: FLUID.ACID });
 const lightView = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
 const lightScreenOrigin = { originX: 0, originY: 0, pixelsPerMeter: 1, viewHeight: 1 };
@@ -349,9 +426,10 @@ const wallContact = new WallContact(particleSystem, store, SHOT_SYSTEM);
 instances.push(wallContact);
 
 const damage = new DamageSystem(world, store);
-damage.killSensors = classic.killSensors;
+damage.killSensors = staticMap.killSensors;
 damage.register(players);
 const emitter = new ShotEmitter(store, damage, WEAPONS, raycaster);
+const puddles = new Puddles(store);
 const melee = new Melee(raycaster, damage);
 const match = new Match(players.length);
 let flood = new Flood(store, water, LEVEL, Number.isFinite(botSeed) ? botSeed : null);
@@ -361,7 +439,8 @@ const thermal = new Thermal(particleSystem, store, water, immersion, { evaporati
 const viscosity = new Viscosity(particleSystem, store, thermal);
 const buoyancy = new Buoyancy(water, MATERIALS, { splash: { store, seed: Number.isFinite(botSeed) ? botSeed : null } });
 buoyancy.register(players);
-const debug = new Debug();
+const debug = new Debug({ cheats });
+const debugPanel = new DebugPanel(document, gameContainer, debug.rows);
 const overlayOptions = { parent: scene.overlayLayer, pixelsPerMeter: PIXELS_PER_METER };
 const pickupView = new PickupView({ parent: scene.pickupLayer, pixelsPerMeter: PIXELS_PER_METER });
 const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
@@ -377,7 +456,7 @@ scene.addOccluderFilters(levelView.surfaceFilter);
 const aimLaserView = new AimLaserView({ ...overlayOptions, playerCount: players.length });
 const hitEffectsView = new HitEffectsView(overlayOptions);
 const debugView = new DebugView({ ...overlayOptions, debug });
-const weaponWheelView = new WeaponWheelView({ ...overlayOptions, playerCount: players.length });
+const weaponWheelView = new WeaponWheelView({ parent: scene.overlayLayer, world: scene.world, playerTints: PLAYER_TINTS.slice(0, players.length) });
 const adhesion = new Adhesion(particleSystem, store, wallContact);
 instances.push(adhesion);
 const stagePrizes = new StagePrizes();
@@ -421,7 +500,7 @@ function disposePickups() {
 buildPickups(LEVEL.pickups, LEVEL);
 
 /** Semilla del mapa infinito: `?seed=N` la fija para todas las rondas; si no, es nueva en cada ronda. */
-const mapSeed = () => (Number.isFinite(botSeed) ? botSeed : (Math.random() * 2 ** 32) >>> 0);
+const mapSeed = () => (Number.isFinite(botSeed) ? botSeed : randomSeed());
 
 const lastSupport = new WeakMap();
 
@@ -438,7 +517,7 @@ function lowestAlive() {
 }
 
 /** Terreno de densidad del mapa en juego (`docs/design/05-escenario.md` §5.5). */
-const currentTerrain = () => (climb ? climb.terrain : classic.terrain);
+const currentTerrain = () => (climb ? climb.terrain : staticMap.terrain);
 
 const corrosion = new Corrosion({ system: particleSystem, store, terrain: currentTerrain });
 damage.bodyContactHook = (bodyPointer, index) => {
@@ -447,34 +526,57 @@ damage.bodyContactHook = (bodyPointer, index) => {
 };
 damage.impactHook = (bodyPointerA, bodyPointerB, speed) => crates.enqueueImpact(bodyPointerA, bodyPointerB, speed);
 
-/** Pasa el mundo al mapa `map` ("classic" o "infinite") si no es el actual; llamar fuera de `stepWorld`. */
-function aplicarMapa(map) {
-    if (map === currentMap) return;
+/** Desarma el mapa en juego (la inundación, el terreno, las plataformas rompibles y los ítems); llamar fuera de `stepWorld`. */
+function leaveMap() {
     flood.dispose();
-    if (map === "infinite") {
-        classic.dispose();
-        breakable.clear();
-        world.DestroyBody(classic.ground);
-        damage.killSensors.clear();
-        disposePickups();
-        buildPickups([], CLIMB);
-        water.setStart({ surface: CLIMB.flood.surface });
-        flood = new RisingFlood(water, LEVEL, CLIMB, () => climb.offsetY, lowestAlive);
-        climb = new Climb({ world, platforms, pickups, breakable });
-        damage.drownSurface = drownSurface;
-    } else {
+    if (climb) {
         climb.dispose();
         climb = null;
-        breakable.clear();
-        disposePickups();
-        classic = buildLevel(world, LEVEL, { platforms });
-        classic.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
-        damage.killSensors = classic.killSensors;
-        buildPickups(LEVEL.pickups, LEVEL);
-        water.setStart(null);
-        flood = new Flood(store, water, LEVEL, Number.isFinite(botSeed) ? botSeed : null);
-        damage.drownSurface = null;
-        camera.setBounds(LEVEL.bounds);
+    } else {
+        staticMap.dispose();
+        world.DestroyBody(staticMap.ground);
+        damage.killSensors.clear();
+    }
+    breakable.clear();
+    disposePickups();
+}
+
+/**
+ * Arma el mapa fijo `staticData`: terreno, ítems, campo de agua y la inundación de su tabla. Todo mapa fijo usa los límites
+ * de `LEVEL`: el campo de agua, las cajas perdidas y la aparición se arman una vez con ellos, así que otros límites fallan acá.
+ */
+function enterStaticMap() {
+    const { bounds } = staticData;
+    const sameBounds = bounds.minX === LEVEL.bounds.minX && bounds.maxX === LEVEL.bounds.maxX && bounds.minY === LEVEL.bounds.minY && bounds.maxY === LEVEL.bounds.maxY;
+    if (!sameBounds) throw new Error("un mapa fijo tiene que usar los límites de LEVEL");
+    staticMap = buildLevel(world, staticData, { platforms });
+    staticMap.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+    damage.killSensors = staticMap.killSensors;
+    buildPickups(staticData.pickups, staticData);
+    water.setLevel(staticData);
+    flood = new Flood(store, water, staticData, Number.isFinite(botSeed) ? botSeed : null);
+    damage.drownSurface = null;
+    camera.setBounds(staticData.bounds);
+}
+
+/** Arma el mapa infinito: agua que sube en todo el ancho, ítems que genera `Climb` y ahogo bajo el campo. */
+function enterInfiniteMap() {
+    buildPickups([], CLIMB);
+    water.setStart({ surface: CLIMB.flood.surface });
+    flood = new RisingFlood(water, LEVEL, CLIMB, () => climb.offsetY, lowestAlive);
+    climb = new Climb({ world, platforms, pickups, breakable });
+    damage.drownSurface = drownSurface;
+}
+
+/** Pasa el mundo al mapa `map` ("classic", "sandbox" o "infinite") si no es el actual; llamar fuera de `stepWorld`. */
+function applyMap(map) {
+    if (map === currentMap) return;
+    leaveMap();
+    if (map === "infinite") {
+        enterInfiniteMap();
+    } else {
+        staticData = STATIC_MAPS[map];
+        enterStaticMap();
     }
     currentMap = map;
     wallContact.invalidate();
@@ -483,7 +585,44 @@ const audio = new GameAudio();
 audio.load();
 window.addEventListener("keydown", () => audio.unlock());
 window.addEventListener("pointerdown", () => audio.unlock());
-const muertos = new WeakSet();
+
+/** Aplica los efectos gráficos de Ajustes (docs/design/18-interfaz.md §3.13) a las vistas, sin recargar. */
+function applyGraphicsSettings() {
+    setFilterResolution(FILTER_RESOLUTIONS[settings.get("resolution")]);
+    levelView.setMaterialDetail(settings.get("materials"));
+    crateView.setMaterialDetail(settings.get("materials"));
+    scene.ragdollLayer.filters = settings.get("metal") ? [robotFilter] : [];
+    waterView.setRefraction(settings.get("refraction") ? lookOf(FLUID.WATER).refraction : 0);
+    fluidLayers.forEachFilter(applyLiquidEffects);
+    backgroundView.setParallax(settings.get("parallax"));
+    scene.setLightMapEnabled(settings.get("light"));
+}
+
+/** Versión de `settings` que ya está aplicada al audio y a las vistas; -1 hasta la primera aplicación. */
+let appliedSettingsVersion = -1;
+
+/** Lleva los ajustes al audio y a las vistas si cambiaron desde la última vez. */
+function syncSettings() {
+    if (settings.version === appliedSettingsVersion) return;
+    appliedSettingsVersion = settings.version;
+    audio.setVolumes({ music: settings.volumeFraction("music"), sfx: settings.volumeFraction("sfx") });
+    applyGraphicsSettings();
+}
+
+/**
+ * Un frame de la pantalla de Ajustes: aplica las intenciones del menú, lleva el cambio al audio y a las vistas y hace sonar
+ * el evento (en Efectos, el golpe de prueba con el volumen nuevo). Start de un gamepad no confirma acá (en el mapeo del
+ * menú, Start es también confirmar): cambiaría un ajuste a quien solo quería volver a jugar. Devuelve verdadero cuando el jugador vuelve.
+ */
+function updateSettingsScreen() {
+    const event = settingsScreen.update(input.menu.start ? { ...input.menu, confirm: false } : input.menu);
+    syncSettings();
+    const { previewSound } = settingsScreen.row;
+    if (event === "value" && previewSound) audio.play(previewSound, "settings", uiNow);
+    else if (event) audio.playUi(event, uiNow);
+    return event === "back";
+}
+const deadPlayers = new WeakSet();
 const STEP_MIN_SPEED = 1;
 let lastMatchState = match.state;
 
@@ -530,33 +669,33 @@ function sonarEventos(now) {
     players.forEach((player, k) => {
         if (player.landed) audio.play("land", k, now);
         player.landed = false;
-        if (player.dead && !muertos.has(player)) {
-            muertos.add(player);
+        if (player.dead && !deadPlayers.has(player)) {
+            deadPlayers.add(player);
             audio.play("death", k, now);
         }
     });
 }
 
 /**
- * Sonido de la asignación de controles de este frame: `antes` es `ControlsScreen.view.devices` por `id` antes de
- * aplicar las intenciones y `salida` lo que devolvió `update`. Sumar, quitar y mover una ficha suenan distinto,
+ * Sonido de la asignación de controles de este frame: `previousDevices` es `ControlsScreen.view.devices` por `id` antes de
+ * aplicar las intenciones y `choice` lo que devolvió `update`. Sumar, quitar y mover una ficha suenan distinto,
  * y empujar contra la pared suena como lo bloqueado.
  */
-function sonarAsignacion(antes, salida) {
-    const ahora = asignacion.view.devices;
-    let evento = null;
-    for (const d of ahora) {
-        const previo = antes.get(d.id);
-        if (!previo) continue;
-        if (d.joined && !previo.joined) evento = "join";
-        else if (d.column !== previo.column) evento ??= d.column === 1 ? "leave" : "move";
+function playAssignmentSound(previousDevices, choice) {
+    const currentDevices = controlsAssignment.view.devices;
+    let event = null;
+    for (const device of currentDevices) {
+        const previous = previousDevices.get(device.id);
+        if (!previous) continue;
+        if (device.joined && !previous.joined) event = "join";
+        else if (device.column !== previous.column) event ??= device.column === 1 ? "leave" : "move";
     }
-    if (!evento) {
-        const empujo = input.devices.some((d) => d.x && asignacion.ids.includes(d.id));
-        if (empujo) evento = "denied";
+    if (!event) {
+        const pushedWall = input.devices.some((device) => device.x && controlsAssignment.ids.includes(device.id));
+        if (pushedWall) event = "denied";
     }
-    if (!evento && salida === "back") evento = "back";
-    if (evento) audio.playUi(evento, uiNow);
+    if (!event && choice === "back") event = "back";
+    if (event) audio.playUi(event, uiNow);
 }
 
 let lastUiState = match.state;
@@ -564,7 +703,7 @@ let lastUiState = match.state;
 let cuentaMuda = false;
 
 /** Sonido de las transiciones de `Match`: empezar y revancha suenan como jugar, y volver al menú desde el fin de partida como volver. Al entrar en `matchOver` o `title` deja enteras las plataformas rompibles. */
-function sonarTransicion() {
+function playTransitionSound() {
     if (match.state === lastUiState) return;
     if (match.state === "matchOver" || match.state === "title") breakable.reset();
     if (match.state === "countdown" && (lastUiState === "title" || lastUiState === "matchOver")) {
@@ -585,18 +724,19 @@ function sonarDispositivos() {
     knownDevices = ids;
 }
 
-// Nueva ronda: se destruyen robots y disparos y se vuelve a aparecer en los puntos de inicio
-function reiniciarRonda() {
+/** Nueva ronda: se destruyen robots y disparos y se vuelve a aparecer en los puntos de inicio. */
+function resetRound() {
     if (climb) {
         climb.reset(mapSeed());
         bots.forEach((bot) => bot.setNav(climb.level));
     } else {
-        classic.terrain.restore();
+        staticMap.terrain.restore();
     }
     corrosion.reset();
     players.forEach((player, k) => {
         destroyRobot(player);
-        players[k] = spawnRobot(climb ? climb.spawns[k] : LEVEL.spawns[k]);
+        players[k] = spawnRobot(climb ? climb.spawns[k] : staticData.spawns[k]);
+        players[k].invulnerable = cheats.godMode(k);
         instances[k] = players[k].rag;
         platforms.removeOwner(k);
         platforms.addOwner(k, players[k].rag.bodies.values());
@@ -619,6 +759,7 @@ function reiniciarRonda() {
     melee.reset();
     damage.resetShots();
     store.reset();
+    puddles.requestFill(activeMapData().puddles ?? []);
     accumulator = 0;
     firstFrame = true;
 }
@@ -627,31 +768,43 @@ function reiniciarRonda() {
  * Arranca la partida con la elección actual del menú y la asignación de controles: los jugadores sin
  * dispositivo (o los de `?bot=`) los maneja el bot con la dificultad elegida; marcador en cero y ronda nueva.
  */
-function arrancarPartida() {
-    aplicarMapa(menu.choice.map);
-    input.setAssignment(asignacion.assignment);
-    ponerBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
+function startMatch() {
+    applyMap(menu.choice.map);
+    input.setAssignment(controlsAssignment.assignment);
+    seatBots(urlBots ?? controlsAssignment.bots, menu.choice.difficulty);
     match.begin();
-    reiniciarRonda();
+    resetRound();
 }
 
-// Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1,
-// solo si se movió después del último uso del stick), si no teclado (hacia donde se camina;
-// abajo inclina 45°)
 /**
- * Dirección de la rueda (`wheel` o `wheelPick`) en metros, Y arriba. Con `pointer` (mouse de J1) es el
- * mouse respecto del torso, y (0, 0) dentro del radio interno de la rueda.
+ * Dirección de la rueda (`wheel` o `wheelPick`), Y arriba. Con `pointer` (mouse de J1) es el mouse respecto del
+ * torso en px de pantalla, y (0, 0) dentro del hueco central de la rueda, que tiene tamaño fijo en pantalla.
  */
-function direccionRueda(dir, player) {
-    if (!dir.pointer) return dir;
-    const pos = player.torso.GetPosition();
-    const m = camera.toWorld(dir.pointer.x, dir.pointer.y);
-    const dx = m.x - pos.get_x();
-    const dy = m.y - pos.get_y();
-    return vectorLength(dx, dy) < WHEEL_RADII.inner ? { x: 0, y: 0 } : { x: dx, y: dy };
+function wheelDirection(direction, player) {
+    if (!direction.pointer) return direction;
+    const center = wheelCenter(torsoOnScreen(player), wheelPointerCenter);
+    const offsetX = direction.pointer.x - center.x;
+    const offsetY = center.y - direction.pointer.y;
+    return vectorLength(offsetX, offsetY) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: offsetX, y: offsetY };
 }
 
-function actualizarMira(player, state, k, now) {
+/**
+ * Torso de `player` en px de pantalla y tamaño de la pantalla, en el objeto de trabajo `wheelScreen` (no crea nada por frame).
+ * `Camera.toScreen` usa la misma cuenta que `Camera.applyTo` sobre `world`, que es lo que compensa la rueda al dibujarse.
+ */
+function torsoOnScreen(player) {
+    const torsoPosition = player.torso.GetPosition();
+    camera.toScreen(torsoPosition.get_x(), torsoPosition.get_y(), wheelScreen);
+    wheelScreen.width = camera.viewW;
+    wheelScreen.height = camera.viewH;
+    return wheelScreen;
+}
+
+/**
+ * Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1, solo si se movió después del
+ * último uso del stick), si no teclado (hacia donde se camina; abajo inclina 45°).
+ */
+function updateAim(player, state, k, now) {
     const pos = player.torso.GetPosition();
     const x = pos.get_x();
     const y = pos.get_y();
@@ -851,7 +1004,7 @@ function debugTerrainRefs() {
 /** Solo para las pruebas en Node (`tests/helpers/game.js`): expone el estado del juego en `globalThis.game`. */
 if (globalThis.__TEST_HOOKS__) {
     globalThis.game = {
-        asignacion, ayuda, pausa, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, arrancarPartida,
+        controlsAssignment, helpScreen, pauseMenu, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, startMatch,
         get flood() { return flood; },
         get pickups() { return pickups; },
         get crates() { return crates; },
@@ -864,41 +1017,50 @@ if (globalThis.__TEST_HOOKS__) {
 }
 
 /** Verdadero si algún dispositivo apretó Start (Escape en el teclado) en este frame. */
-const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ? d.back : d.start));
+const anyStartPressed = () => input.devices.some((d) => (d.kind === "keyboard" ? d.back : d.start));
 
 /**
- * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles y Menú), sin pasos de física,
- * reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles, B vuelve a la pausa.
+ * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles, Ajustes y Menú), sin pasos de
+ * física, reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles o en Ajustes, B o Escape
+ * vuelven a la pausa.
  */
-function simularPausa() {
-    if (pausaPantalla === "controles") {
-        const pestana = ayuda.tab;
-        if (ayuda.update(input.menu) === "back") {
-            pausaPantalla = "menu";
+function simulatePause() {
+    if (pauseScreen === "settings") {
+        if (updateSettingsScreen()) pauseScreen = "menu";
+        return;
+    }
+    if (pauseScreen === "controles") {
+        const previousTab = helpScreen.tab;
+        if (helpScreen.update(input.menu) === "back") {
+            pauseScreen = "menu";
             audio.playUi("back", uiNow);
-        } else if (ayuda.tab !== pestana) audio.playUi("tab", uiNow);
+        } else if (helpScreen.tab !== previousTab) audio.playUi("tab", uiNow);
         return;
     }
-    if (startCualquiera() || input.menu.back) {
+    if (anyStartPressed() || input.menu.back) {
         match.resume();
-        sonarTransicion();
+        playTransitionSound();
         return;
     }
-    const fila = pausa.cursor;
-    const salida = pausa.update(input.menu);
-    if (pausa.cursor !== fila) audio.playUi("focus", uiNow);
-    if (salida === "resume") match.resume();
-    else if (salida === "controls") {
+    const previousRow = pauseMenu.cursor;
+    const choice = pauseMenu.update(input.menu);
+    if (pauseMenu.cursor !== previousRow) audio.playUi("focus", uiNow);
+    if (choice === "resume") match.resume();
+    else if (choice === "controls") {
         audio.playUi("confirm", uiNow);
-        ayuda.open();
-        pausaPantalla = "controles";
-    } else if (salida === "quit") {
+        helpScreen.open();
+        pauseScreen = "controles";
+    } else if (choice === "settings") {
+        audio.playUi("confirm", uiNow);
+        settingsScreen.open();
+        pauseScreen = "settings";
+    } else if (choice === "quit") {
         match.quit();
-        reiniciarRonda();
+        resetRound();
         menu.reset();
-        pantalla = "menu";
+        menuScreen = "menu";
     }
-    sonarTransicion();
+    playTransitionSound();
 }
 
 /**
@@ -906,9 +1068,9 @@ function simularPausa() {
  * `frameDt` es el tiempo de juego del frame, topeado a `MAX_FRAME_SECONDS`; `realFrameDt` es el tiempo real, que usa el
  * recorte de partículas por rendimiento.
  */
-function simular(frameDt, enTitulo, realFrameDt) {
+function simulate(frameDt, inTitle, realFrameDt) {
     if (match.state === "paused") {
-        simularPausa();
+        simulatePause();
         return;
     }
     inputs.forEach((s, k) => {
@@ -919,61 +1081,67 @@ function simular(frameDt, enTitulo, realFrameDt) {
     raycaster.count = 0;
     if (input.padButton) audio.unlock();
 
-    if (enTitulo) {
-        const dispositivos = input.devices.map((d) => d.id);
-        if (pantalla === "asignacion") {
-            asignacion.sync(dispositivos);
-            const antes = new Map(asignacion.view.devices.map((d) => [d.id, d]));
-            const salida = asignacion.update(input.devices);
-            sonarAsignacion(antes, salida);
-            if (salida === "start") {
-                asignacion.save();
-                arrancarPartida();
-            } else if (salida === "back") pantalla = "menu";
-        } else if (pantalla === "controles") {
-            const pestana = ayuda.tab;
-            if (ayuda.update(input.menu) === "back") {
-                pantalla = "menu";
+    if (inTitle) {
+        const deviceIds = input.devices.map((d) => d.id);
+        if (menuScreen === "asignacion") {
+            controlsAssignment.sync(deviceIds);
+            const previousDevices = new Map(controlsAssignment.view.devices.map((d) => [d.id, d]));
+            const choice = controlsAssignment.update(input.devices);
+            playAssignmentSound(previousDevices, choice);
+            if (choice === "start") {
+                controlsAssignment.save();
+                startMatch();
+            } else if (choice === "back") menuScreen = "menu";
+        } else if (menuScreen === "settings") {
+            if (updateSettingsScreen()) menuScreen = "menu";
+        } else if (menuScreen === "controles") {
+            const previousTab = helpScreen.tab;
+            if (helpScreen.update(input.menu) === "back") {
+                menuScreen = "menu";
                 audio.playUi("back", uiNow);
-            } else if (ayuda.tab !== pestana) audio.playUi("tab", uiNow);
+            } else if (helpScreen.tab !== previousTab) audio.playUi("tab", uiNow);
         } else {
-            const fila = menu.cursor;
-            const valores = JSON.stringify(menu.choice);
-            const salida = menu.update(input.menu);
-            if (menu.cursor !== fila) audio.playUi("focus", uiNow);
+            const previousRow = menu.cursor;
+            const previousChoice = JSON.stringify(menu.choice);
+            const choice = menu.update(input.menu);
+            if (menu.cursor !== previousRow) audio.playUi("focus", uiNow);
             if (input.menu.x && menu.table.rows[menu.cursor].values.length) {
-                audio.playUi(JSON.stringify(menu.choice) === valores ? "denied" : "value", uiNow);
+                audio.playUi(JSON.stringify(menu.choice) === previousChoice ? "denied" : "value", uiNow);
             }
-            if (salida) audio.playUi("confirm", uiNow);
-            if (salida === "controls") {
-                ayuda.open();
-                pantalla = "controles";
-            } else if (salida === "play") {
-                asignacion.open(dispositivos);
-                if (urlBots) arrancarPartida();
-                else pantalla = "asignacion";
+            if (choice) audio.playUi("confirm", uiNow);
+            if (choice === "controls") {
+                helpScreen.open();
+                menuScreen = "controles";
+            } else if (choice === "settings") {
+                settingsScreen.open();
+                menuScreen = "settings";
+            } else if (choice === "play") {
+                controlsAssignment.open(deviceIds);
+                if (urlBots) startMatch();
+                else menuScreen = "asignacion";
             }
         }
     }
-    const cualquiera = {
-        start: startCualquiera(),
-        action: input.devices.some((d) => (d.kind === "keyboard" ? d.start : d.a)),
+    const anyDevice = {
+        start: anyStartPressed(),
+        action: input.devices.some((device) => (device.kind === "keyboard" ? device.start : device.a)),
     };
-    if (match.state === "matchOver" && match.lockRemaining > 0 && (cualquiera.start || cualquiera.action)) {
+    if (match.state === "matchOver" && match.lockRemaining > 0 && (anyDevice.start || anyDevice.action)) {
         audio.playUi("denied", uiNow);
     }
-    const entradas = [...inputs, cualquiera];
-    if (match.update(players, enTitulo ? entradas.map((e) => ({ ...e, start: false })) : entradas, frameDt) === "reset") {
-        reiniciarRonda();
+    const matchInputs = [...inputs, anyDevice];
+    const titleInputs = () => matchInputs.map((playerInput) => ({ ...playerInput, start: false }));
+    if (match.update(players, inTitle ? titleInputs() : matchInputs, frameDt) === "reset") {
+        resetRound();
     }
-    if (!enTitulo && match.state === "title") {
+    if (!inTitle && match.state === "title") {
         menu.reset();
-        pantalla = "menu";
+        menuScreen = "menu";
     }
-    sonarTransicion();
+    playTransitionSound();
     if (match.state === "paused") {
-        pausa.reset();
-        pausaPantalla = "menu";
+        pauseMenu.reset();
+        pauseScreen = "menu";
         jumpPending.fill(false);
         controls = inputs.map(neutro);
         return;
@@ -991,18 +1159,19 @@ function simular(frameDt, enTitulo, realFrameDt) {
 
     players.forEach((player, k) => {
         const state = controls[k];
+        if (cheats.infiniteLiquid) refillTanks(player);
         player.guard(state.block);
-        actualizarMira(player, state, k, now);
+        updateAim(player, state, k, now);
 
         const wantsFlipX = player.aimDir.x < -0.05 ? true : player.aimDir.x > 0.05 ? false : player.flipX;
         if (!player.dead && !player.rolling(now) && !player.recovering() && player.attack === null && player.flipX !== wantsFlipX) {
             girar(k, wantsFlipX);
-            actualizarMira(players[k], state, k, now);
+            updateAim(players[k], state, k, now);
         }
         player = players[k];
 
         if (state.wheelPick && state.wheelPick !== "cancel") {
-            const pick = direccionRueda(state.wheelPick, player);
+            const pick = wheelDirection(state.wheelPick, player);
             const id = wheelWeapon(pick.x, pick.y, player.tanks);
             if (id) player.weapon = id;
         }
@@ -1040,6 +1209,7 @@ function simular(frameDt, enTitulo, realFrameDt) {
         platforms.update(now);
         if (match.state === "playing") breakable.update(players, STEP_SETTINGS.dt, now);
         store.afterStep();
+        puddles.fillPending();
         buoyancy.releaseSplashes();
         debug.markEach(BENCH.physicsLap);
         immersion.step(STEP_SETTINGS.dt);
@@ -1079,16 +1249,20 @@ const HEAD_BODY = "b_1";
 const HEAD_RADIUS = robotRag.json.bodies.find((b) => b.id === HEAD_BODY).fixtures[0].shape.radius;
 const WEAPON_ICONS = { [FLUID.WATER]: "agua", [FLUID.ACID]: "acido", [FLUID.LAVA]: "lava", [FLUID.HONEY]: "miel" };
 const hudScreen = { x: 0, y: 0 };
+const wheelScreen = { x: 0, y: 0, width: 0, height: 0 };
+/** Centro de la rueda en px de pantalla para leer el mouse (objeto de trabajo, reutilizado). */
+const wheelPointerCenter = { x: 0, y: 0 };
 const hudTorso = { x: 0, y: 0 };
-const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign" };
+const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign", settings: "settings" };
+const PAUSE_SCREEN_NAMES = { menu: "pause", controles: "help", settings: "settings" };
 
 /** Datos planos de este frame para `hud.update` (ver `src/ui/hud.js`); la altura sobre el agua usa la misma superficie con la que `damage` decide el cortocircuito. */
-function datosHud(frameDt, now) {
+function hudData(frameDt, now) {
     const infinite = climb !== null;
     const banner = stagePrizes.banner;
     return {
         dt: frameDt,
-        mode: infinite ? "infinite" : "classic",
+        mode: currentMap,
         state: match.phase,
         round: match.round,
         winsNeeded: match.winsNeeded,
@@ -1142,10 +1316,10 @@ function createBench() {
     const game = {
         startScene(setup) {
             sceneSetup = setup;
-            aplicarMapa(setup.map);
-            ponerBots(setup.bots, menu.choice.difficulty);
+            applyMap(setup.map);
+            seatBots(setup.bots, menu.choice.difficulty);
             match.begin();
-            reiniciarRonda();
+            resetRound();
         },
         spawn: (spawn) => particles.spawn(spawn),
         keepAlive() {
@@ -1199,24 +1373,26 @@ function loop(nowMs) {
     const frameDt = Math.min(realFrameDt, MAX_FRAME_SECONDS);
     lastTime = nowMs;
     uiNow = nowMs / 1000;
-    const enTitulo = match.state === "title";
-    if (enTitulo && bots.size) quitarBots();
+    const inTitle = match.state === "title";
+    if (inTitle && bots.size) removeBots();
+    if (!inTitle) applyCheatBots();
+    applyGodMode();
     const botGame = { players, match, flood, water, pickups: pickups.points, climbing: climb !== null, offsetY: climb ? climb.offsetY : 0 };
     if (match.state !== "paused") bots.forEach((bot, k) => input.setVirtualPad(k, bot.update(botGame, simTime)));
     inputs = input.poll();
     sonarDispositivos();
-    if (pantallaActual() !== uiScreen) {
-        uiScreen = pantallaActual();
+    if (currentScreen() !== uiScreen) {
+        uiScreen = currentScreen();
         uiDevice = "pad";
     }
     uiDevice = input.menu.source ?? uiDevice;
-    if (input.debug && !enTitulo) {
+    if (input.debug && !inTitle) {
         debug.toggleOpen();
         audio.playUi("pause", uiNow);
     }
     debug.update(input.menu);
     debug.begin();
-    if (!debug.open) simular(frameDt, enTitulo, realFrameDt);
+    if (!debug.open) simulate(frameDt, inTitle, realFrameDt);
     const now = simTime;
 
     const points = players.map((p) => {
@@ -1247,20 +1423,22 @@ function loop(nowMs) {
     lightView.maxX = camera.x + camera.viewW / (2 * scale);
     lightView.minY = bottom;
     lightView.maxY = camera.y + camera.viewH / (2 * scale);
-    gatherLights({
-        positions: Box2D.HEAPF32,
-        firstValue: wordIndexOf(Box2D.getPointer(particleSystem.GetPositionBuffer())),
-        count: particleSystem.GetParticleCount(),
-        materialAt: lightMaterialAt,
-        sourceOfKind: lightSourceOfKind,
-        view: lightView,
-        output: lightSet,
-    });
-    players.forEach((player, k) => {
-        if (player.dead) return;
-        const head = player.rag.bodies.get(HEAD_BODY).GetPosition();
-        addRobotLight(lightSet, head.get_x(), head.get_y(), PLAYER_LIGHT_COLORS[k]);
-    });
+    if (settings.get("light")) {
+        gatherLights({
+            positions: Box2D.HEAPF32,
+            firstValue: wordIndexOf(Box2D.getPointer(particleSystem.GetPositionBuffer())),
+            count: particleSystem.GetParticleCount(),
+            materialAt: lightMaterialAt,
+            sourceOfKind: lightSourceOfKind,
+            view: lightView,
+            output: lightSet,
+        });
+        players.forEach((player, k) => {
+            if (player.dead) return;
+            const head = player.rag.bodies.get(HEAD_BODY).GetPosition();
+            addRobotLight(lightSet, head.get_x(), head.get_y(), PLAYER_LIGHT_COLORS[k]);
+        });
+    } else lightSet.count = 0;
     debug.mark("luces");
     lightScreenOrigin.originX = scene.world.position.x;
     lightScreenOrigin.originY = scene.world.position.y;
@@ -1273,8 +1451,8 @@ function loop(nowMs) {
     backgroundView.setLights(lightSet, lightScreenOrigin);
     backgroundView.update({ x: camera.x, y: camera.y, zoom: camera.zoom, viewWidth: camera.viewW, viewHeight: camera.viewH });
     const offsetY = climb ? climb.offsetY : 0;
-    levelView.update(climb ? climb.level : LEVEL, offsetY, now, scale, terrain.shape, scene.world.position);
-    collectSurfaces(players, (climb ? climb.level : LEVEL).solids, SHOT_DRAW.snapReach, offsetY);
+    levelView.update(levelData(), offsetY, now, scale, terrain.shape, scene.world.position);
+    collectSurfaces(players, levelData().solids, SHOT_DRAW.snapReach, offsetY);
     debug.mark("dibujo");
     if (debug.metaballOn) drawParticles(fluidLayers, particleSystem, SHOT_DRAW, store);
     else {
@@ -1311,27 +1489,25 @@ function loop(nowMs) {
             weaponWheelView.hide(k);
             return;
         }
-        const pos = player.torso.GetPosition();
-        const direction = direccionRueda(wheel, player);
+        const direction = wheelDirection(wheel, player);
         weaponWheelView.show(
             k,
-            pos.get_x(),
-            pos.get_y(),
-            owned.map((w) => ({
-                name: w.name,
-                color: w.color,
-                fill: player.tanks.get(w.id) / w.tank,
-                equipped: w.id === player.weapon,
+            torsoOnScreen(player),
+            owned.map((ownedWeapon) => ({
+                icon: WEAPON_ICONS[ownedWeapon.id],
+                color: ownedWeapon.color,
+                fill: player.tanks.get(ownedWeapon.id) / ownedWeapon.tank,
+                equipped: ownedWeapon.id === player.weapon,
             })),
             wheelSector(direction.x, direction.y, owned.length),
         );
     });
 
-    hud.update(datosHud(frameDt, now));
+    hud.update(hudData(frameDt, now));
     for (const event of hud.events) if (!(cuentaMuda && event === "count")) audio.playUi(event, uiNow);
     hud.events.length = 0;
     cuentaMuda = false;
-    debugPanel.update(debug.panelLines());
+    debugPanel.update(debug.panelView(), uiDevice);
     debug.mark("dibujo");
     scene.renderLightMap(lightScreenOrigin, lightSet);
     bench?.gpuTimer.begin();
@@ -1340,19 +1516,21 @@ function loop(nowMs) {
     debug.mark("render");
     if (match.state === "title") {
         screens.update({
-            screen: SCREEN_NAMES[pantalla],
+            screen: SCREEN_NAMES[menuScreen],
             device: uiDevice,
             menu: menu.view,
             choice: menu.choice,
-            helpView: ayuda.view,
-            assignView: asignacion.view,
+            helpView: helpScreen.view,
+            assignView: controlsAssignment.view,
+            settingsView: settingsScreen.view,
         });
     } else if (match.state === "paused") {
         screens.update({
-            screen: pausaPantalla === "menu" ? "pause" : "help",
+            screen: PAUSE_SCREEN_NAMES[pauseScreen],
             device: uiDevice,
-            pauseView: pausa.view,
-            helpView: ayuda.view,
+            pauseView: pauseMenu.view,
+            helpView: helpScreen.view,
+            settingsView: settingsScreen.view,
         });
     } else screens.update({ screen: null });
     if (bench) {
@@ -1361,4 +1539,5 @@ function loop(nowMs) {
     }
     requestAnimationFrame(loop);
 }
+syncSettings();
 requestAnimationFrame(loop);

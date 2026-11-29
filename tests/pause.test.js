@@ -99,6 +99,7 @@ test("Salir al menú deja la partida en el título", async () => {
     tapPad(game, START);
     tapPad(game, DOWN);
     tapPad(game, DOWN);
+    tapPad(game, DOWN);
     tapPad(game, A);
     assert.equal(match.state, "title");
     assert.deepEqual(match.wins, [0, 0]);
