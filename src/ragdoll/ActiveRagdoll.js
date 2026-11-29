@@ -231,7 +231,7 @@ export class ActiveRagdoll {
     }
 
     /**
-     * Repara `amount` de salud, sin pasar de la salud máxima. En Infinito deja la salud en el máximo y, si el robot está
+     * Repara `amount` de salud, sin pasar de la salud máxima. Con `knocksOut` (Infinito y Sandbox) deja la salud en el máximo y, si el robot está
      * en nocaut, lo levanta en el acto.
      */
     repair(amount) {

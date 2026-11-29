@@ -334,11 +334,14 @@ let uiDevice = "pad";
 let uiScreen = null;
 let knownDevices = null;
 
-/** Pantalla de interfaz visible: `menu`, `controles`, `asignacion`, `pausa`, `pausa-controles`, `final` (fin de partida) o `null` durante la partida. */
-const pantallaActual = () => {
+/**
+ * Pantalla de interfaz visible: `menu`, `controles`, `settings`, `asignacion`, `pausa`, `pausa-controles`, `pausa-settings`,
+ * `final` (fin de partida) o `null` durante la partida.
+ */
+const currentScreen = () => {
     if (match.state === "title") return menuScreen;
     if (match.state === "matchOver") return "final";
-    if (match.state === "paused") return pauseScreen === "menu" ? "pausa" : "pausa-controles";
+    if (match.state === "paused") return pauseScreen === "menu" ? "pausa" : `pausa-${pauseScreen}`;
     return null;
 };
 
@@ -675,14 +678,14 @@ function sonarEventos(now) {
 function playAssignmentSound(previousDevices, choice) {
     const currentDevices = asignacion.view.devices;
     let event = null;
-    for (const d of currentDevices) {
-        const previous = previousDevices.get(d.id);
+    for (const device of currentDevices) {
+        const previous = previousDevices.get(device.id);
         if (!previous) continue;
-        if (d.joined && !previous.joined) event = "join";
-        else if (d.column !== previous.column) event ??= d.column === 1 ? "leave" : "move";
+        if (device.joined && !previous.joined) event = "join";
+        else if (device.column !== previous.column) event ??= device.column === 1 ? "leave" : "move";
     }
     if (!event) {
-        const pushedWall = input.devices.some((d) => d.x && asignacion.ids.includes(d.id));
+        const pushedWall = input.devices.some((device) => device.x && asignacion.ids.includes(device.id));
         if (pushedWall) event = "denied";
     }
     if (!event && choice === "back") event = "back";
@@ -771,16 +774,21 @@ function startMatch() {
  * Dirección de la rueda (`wheel` o `wheelPick`), Y arriba. Con `pointer` (mouse de J1) es el mouse respecto del
  * torso en px de pantalla, y (0, 0) dentro del hueco central de la rueda, que tiene tamaño fijo en pantalla.
  */
-function wheelDirection(dir, player) {
-    if (!dir.pointer) return dir;
-    const pos = player.torso.GetPosition();
-    camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
+function wheelDirection(direction, player) {
+    if (!direction.pointer) return direction;
+    const center = wheelCenter(torsoOnScreen(player));
+    const offsetX = direction.pointer.x - center.x;
+    const offsetY = center.y - direction.pointer.y;
+    return vectorLength(offsetX, offsetY) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: offsetX, y: offsetY };
+}
+
+/** Torso de `player` en px de pantalla y tamaño de la pantalla, en el objeto de trabajo `wheelScreen` (no crea nada por frame). */
+function torsoOnScreen(player) {
+    const torsoPosition = player.torso.GetPosition();
+    camera.toScreen(torsoPosition.get_x(), torsoPosition.get_y(), wheelScreen);
     wheelScreen.width = camera.viewW;
     wheelScreen.height = camera.viewH;
-    const center = wheelCenter(wheelScreen);
-    const dx = dir.pointer.x - center.x;
-    const dy = center.y - dir.pointer.y;
-    return vectorLength(dx, dy) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: dx, y: dy };
+    return wheelScreen;
 }
 
 /**
@@ -1105,15 +1113,16 @@ function simulate(frameDt, inTitle, realFrameDt) {
             }
         }
     }
-    const cualquiera = {
+    const anyDevice = {
         start: anyStartPressed(),
-        action: input.devices.some((d) => (d.kind === "keyboard" ? d.start : d.a)),
+        action: input.devices.some((device) => (device.kind === "keyboard" ? device.start : device.a)),
     };
-    if (match.state === "matchOver" && match.lockRemaining > 0 && (cualquiera.start || cualquiera.action)) {
+    if (match.state === "matchOver" && match.lockRemaining > 0 && (anyDevice.start || anyDevice.action)) {
         audio.playUi("denied", uiNow);
     }
-    const entradas = [...inputs, cualquiera];
-    if (match.update(players, inTitle ? entradas.map((e) => ({ ...e, start: false })) : entradas, frameDt) === "reset") {
+    const matchInputs = [...inputs, anyDevice];
+    const titleInputs = () => matchInputs.map((playerInput) => ({ ...playerInput, start: false }));
+    if (match.update(players, inTitle ? titleInputs() : matchInputs, frameDt) === "reset") {
         resetRound();
     }
     if (!inTitle && match.state === "title") {
@@ -1361,8 +1370,8 @@ function loop(nowMs) {
     if (match.state !== "paused") bots.forEach((bot, k) => input.setVirtualPad(k, bot.update(botGame, simTime)));
     inputs = input.poll();
     sonarDispositivos();
-    if (pantallaActual() !== uiScreen) {
-        uiScreen = pantallaActual();
+    if (currentScreen() !== uiScreen) {
+        uiScreen = currentScreen();
         uiDevice = "pad";
     }
     uiDevice = input.menu.source ?? uiDevice;
@@ -1470,18 +1479,14 @@ function loop(nowMs) {
             return;
         }
         const direction = wheelDirection(wheel, player);
-        const pos = player.torso.GetPosition();
-        camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
-        wheelScreen.width = camera.viewW;
-        wheelScreen.height = camera.viewH;
         weaponWheelView.show(
             k,
-            wheelScreen,
-            owned.map((w) => ({
-                icon: WEAPON_ICONS[w.id],
-                color: w.color,
-                fill: player.tanks.get(w.id) / w.tank,
-                equipped: w.id === player.weapon,
+            torsoOnScreen(player),
+            owned.map((ownedWeapon) => ({
+                icon: WEAPON_ICONS[ownedWeapon.id],
+                color: ownedWeapon.color,
+                fill: player.tanks.get(ownedWeapon.id) / ownedWeapon.tank,
+                equipped: ownedWeapon.id === player.weapon,
             })),
             wheelSector(direction.x, direction.y, owned.length),
         );

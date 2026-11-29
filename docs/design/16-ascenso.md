@@ -117,14 +117,14 @@ dispose()
 - **`Camera`:** `setBounds(bounds)` (no toca `x`, `y` ni `zoom`) y el getter `top` (`y + viewH / (2 · scale)`). Con `maxY: Infinity` la cuenta actual ya funciona: `fitWorld` queda dado por el ancho.
 - **`src/render/`:** `collectSurfaces(players, solids, reach, offsetY)` (`fluidSurfaces.js`) suma `offsetY` a los sólidos locales; `LevelView` y `PickupView` ponen `offsetY` como posición de su contenedor.
 - **`menu.js`:** `map.default = "infinite"`; Infinito sin `disabled` ni `note`.
-- **`tests/helpers/game.js`:** `options.map`, default `"classic"`, se escribe en `game.menu.values.map` antes de `arrancarPartida()`. Los tests existentes siguen en Clásico.
+- **`tests/helpers/game.js`:** `options.map`, default `"classic"`, se escribe en `game.menu.values.map` antes de `startMatch()`. Los tests existentes siguen en Clásico.
 
 ### Raíz de composición (`index.js`)
 
-- **`aplicarMapa(map)`**, llamada en `arrancarPartida` antes de `ponerBots`. Si el mapa no cambió, no hace nada.
+- **`applyMap(map)`**, llamada en `startMatch` antes de `seatBots`. Si el mapa no cambió, no hace nada.
   - Clásico → Infinito: `removePlatform` de cada fixture de `buildLevel`, `world.DestroyBody(ground)`, `damage.killSensors.clear()`, `pickups.dispose()` y `new Pickups(world, damage, [])`, `flood.dispose()`, `water.setStart({ surface: 2 })` y `flood = new RisingFlood(water, LEVEL, CLIMB, () => climb.offsetY)`, `climb = new Climb(...)`, `damage.drownSurface = ...` y `wallContact.invalidate()`.
   - Infinito → Clásico: lo inverso, con `buildLevel` y `new Flood(store, water)`.
-- **`ponerBots`** crea los bots con `level: climb ? climb.level : LEVEL`.
+- **`seatBots`** crea los bots con `level: climb ? climb.level : LEVEL`.
 - **`reiniciarRonda`**: en Infinito, `climb.reset(seed)` **antes** de `spawnRobot`, que usa `climb.spawns`.
 - **`spawnOnGround`**: en Infinito la superficie es el tope de la plataforma sorteada (sin rayo); en Clásico, el rayo desde `LEVEL.bounds.maxY`.
 - **`limpiarParticulas`**: `minY` = `flood.floor` en Infinito y `LEVEL.bounds.minY` en Clásico. x sigue en 0–56.
