@@ -1,6 +1,6 @@
 import { NOISE_FUNCTIONS, RIPPLE_FUNCTIONS } from "./glslNoise.js";
 import { FILTER_VERTEX, THRESHOLD_GAIN, THRESHOLD_OFFSET } from "./thresholdFilter.js";
-import { RENDER_QUALITY } from "./renderQuality.js";
+import { RENDER_QUALITY, trackResolutionFilter } from "./renderQuality.js";
 
 /**
  * Filtro de las capas de líquido (`docs/design/07-sph.md` §7.4, "Aspecto por material"): reemplaza al umbral solo. Corta el
@@ -151,7 +151,7 @@ void main(void)
  */
 export function createLiquidFilter(look) {
     const refractive = look.refraction > 0;
-    return new PIXI.Filter({
+    return trackResolutionFilter(new PIXI.Filter({
         glProgram: PIXI.GlProgram.from({
             vertex: FILTER_VERTEX,
             fragment: liquidFragment(refractive),
@@ -173,7 +173,7 @@ export function createLiquidFilter(look) {
                 uEmissive: { value: look.emissive, type: "f32" },
             },
         },
-    });
+    }));
 }
 
 /**
@@ -191,4 +191,23 @@ export function updateLiquidFilter(filter, { time, originX, originY, pixelsPerMe
     uniforms.uOrigin[1] = originY;
     uniforms.uPixelsPerMeter = pixelsPerMeter;
     uniforms.uTime = time;
+}
+
+/**
+ * Cambia el desplazamiento máximo del fondo visto a través del líquido, en m (0 apaga la refracción sin recrear el filtro).
+ * Sirve a los filtros que declaran `uRefraction`: el del agua del nivel y el de las capas de líquido refractivas.
+ * @param {PIXI.Filter} filter el de `createLiquidFilter` (refractivo) o `createWaterFilter`
+ * @param {number} refraction desplazamiento máximo, en m
+ */
+export function setLiquidFilterRefraction(filter, refraction) {
+    filter.resources[LIQUID_UNIFORM_GROUP].uniforms.uRefraction = refraction;
+}
+
+/**
+ * Cambia la fuerza del halo emisivo del filtro de una capa de líquido (0 lo apaga sin recrear el filtro).
+ * @param {PIXI.Filter} filter el de `createLiquidFilter`
+ * @param {number} glow de 0 a 1, como `glow` de `FLUID_LOOK`
+ */
+export function setLiquidFilterGlow(filter, glow) {
+    filter.resources[LIQUID_UNIFORM_GROUP].uniforms.uGlow = glow;
 }

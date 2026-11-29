@@ -180,5 +180,5 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 
 | Nombre | Qué hace |
 |---|---|
-| `ROW_KIND` | Tipos de fila de un menú como datos: interruptor o selector (lo usan el menú de debug y `src/cheats/cheats.js`). |
+| `ROW_KIND` | Tipos de fila de un menú como datos: interruptor, selector o deslizador (lo usan el menú de debug, `src/cheats/cheats.js` y `src/settings/settings.js`). |
 | `stepOption` | Id de la opción que sigue a otra en un selector, con o sin vuelta en los extremos. |

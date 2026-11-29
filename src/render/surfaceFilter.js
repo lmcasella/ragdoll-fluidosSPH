@@ -4,7 +4,7 @@ import { createLightMapUniforms, lightMapSource } from "./lightMap.js";
 import { BEVEL_FUNCTIONS } from "./bevelFunctions.js";
 import { NOISE_FUNCTIONS } from "./glslNoise.js";
 import { FILTER_VERTEX } from "./thresholdFilter.js";
-import { RENDER_QUALITY } from "./renderQuality.js";
+import { RENDER_QUALITY, trackResolutionFilter } from "./renderQuality.js";
 
 /**
  * Filtro de materiales de las plataformas (`docs/design/13-arte.md` §13.2): `LevelView` pinta los sólidos con un color
@@ -116,6 +116,7 @@ uniform highp vec4 uOutputFrame;
 uniform highp vec2 uOrigin;
 uniform highp float uPixelsPerMeter;
 uniform highp float uLightShiftY;
+uniform highp float uDetail;
 uniform highp vec2 uFrameCenter;
 uniform highp vec2 uFrameRotation;
 uniform highp vec2 uFrameOffset;
@@ -184,6 +185,9 @@ const float ERODE_FREQUENCY = 8.0;
 const float ERODE_REACH = 0.04;
 const float ERODE_CORNER_REACH = 0.08;
 const float COVERED = 0.999;
+const float DETAIL_ON = 0.5;
+const vec3 FLAT_NORMAL = vec3(0.0, 0.0, 1.0);
+const float NO_SPECULAR = 0.0;
 const float NEAR_TAP_SHARE = 0.5;
 const float OCCLUSION_TAPS = 2.0;
 const float HALF = 0.5;
@@ -404,6 +408,15 @@ vec3 litColor(vec3 albedo, vec3 normal, vec3 point, vec2 screen, float specularA
     return albedo * light + uBaseColor * specular;
 }
 
+vec4 flatSurface(int id)
+{
+    if (id == STEEL_ID) return vec4(STEEL_BASE, STEEL_ALPHA);
+    if (id == CONCRETE_ID) return vec4(CONCRETE_BASE, CONCRETE_ALPHA);
+    if (id == PLATE_ID) return vec4(PLATE_BASE, PLATE_ALPHA);
+    if (id == WOOD_ID) return vec4(WOOD_BASE, WOOD_ALPHA);
+    return vec4(GLASS_BASE, GLASS_ALPHA);
+}
+
 void main(void)
 {
     vec4 encoded = texture(uTexture, vTextureCoord);
@@ -415,6 +428,12 @@ void main(void)
     int id = int(floor(code.r * ID_SCALE + 0.5));
     vec2 screen = vTextureCoord * uInputSize.xy + uOutputFrame.xy;
     vec2 world = vec2(screen.x - uOrigin.x, uOrigin.y - screen.y) / uPixelsPerMeter;
+    if (uDetail < DETAIL_ON) {
+        vec4 plain = flatSurface(id);
+        float plainAlpha = plain.a * encoded.a;
+        finalColor = vec4(litColor(plain.rgb, FLAT_NORMAL, vec3(world, 0.0), screen, NO_SPECULAR) * plainAlpha, plainAlpha);
+        return;
+    }
     vec4 surface;
     if (id == STEEL_ID) {
         surface = vec4(steelColor(world, code.g), STEEL_ALPHA);
@@ -442,7 +461,7 @@ void main(void)
  * @returns {PIXI.Filter}
  */
 export function createSurfaceFilter() {
-    return new PIXI.Filter({
+    return trackResolutionFilter(new PIXI.Filter({
         glProgram: PIXI.GlProgram.from({ vertex: FILTER_VERTEX, fragment: SURFACE_FRAGMENT, name: SHADER_NAME }),
         resolution: RENDER_QUALITY.filterResolution,
         antialias: RENDER_QUALITY.filterAntialias,
@@ -452,6 +471,7 @@ export function createSurfaceFilter() {
                 uOrigin: { value: new Float32Array(ORIGIN_COMPONENTS), type: "vec2<f32>" },
                 uPixelsPerMeter: { value: INITIAL_PIXELS_PER_METER, type: "f32" },
                 uLightShiftY: { value: 0, type: "f32" },
+                uDetail: { value: 1, type: "f32" },
                 uFrameCenter: { value: new Float32Array(ORIGIN_COMPONENTS), type: "vec2<f32>" },
                 uFrameRotation: { value: new Float32Array(IDENTITY_ROTATION), type: "vec2<f32>" },
                 uFrameOffset: { value: new Float32Array(ORIGIN_COMPONENTS), type: "vec2<f32>" },
@@ -460,7 +480,7 @@ export function createSurfaceFilter() {
                 ...createLightMapUniforms(),
             },
         },
-    });
+    }));
 }
 
 /**
@@ -508,4 +528,14 @@ export function updateSurfaceFilterFrame(filter, { centerX, centerY, angle, offs
  */
 export function setSurfaceFilterLights(filter, lightSet) {
     applyLights(filter.resources[UNIFORM_GROUP].uniforms, lightSet);
+}
+
+/**
+ * Enciende o apaga el detalle de los materiales sin recrear el filtro: apagado, cada material se dibuja de un solo tono
+ * (su color base) con la luz, sin relieve, textura, desgaste, bisel ni borde comido.
+ * @param {PIXI.Filter} filter el de `createSurfaceFilter`
+ * @param {boolean} detailed verdadero para el aspecto completo
+ */
+export function setSurfaceFilterDetail(filter, detailed) {
+    filter.resources[UNIFORM_GROUP].uniforms.uDetail = detailed ? 1 : 0;
 }

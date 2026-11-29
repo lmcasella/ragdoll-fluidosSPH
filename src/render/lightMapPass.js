@@ -24,6 +24,7 @@ export class LightMapPass {
         this.quad.filters = [this.filter];
         this.transform = new PIXI.Matrix();
         this.occluderFilters = [];
+        this.emptyLayer = new PIXI.Container();
         this.width = 0;
         this.height = 0;
     }
@@ -68,6 +69,11 @@ export class LightMapPass {
         updateLightMapFilter(this.filter, camera);
         setLightMapFilterLights(this.filter, lightSet);
         renderer.render({ container: this.quad, target: this.maps.light, clear: true });
+    }
+
+    /** Deja el mapa de luz en negro: se llama una vez al apagar la luz dinámica, para que los filtros no lean el último frame dibujado. */
+    clear(renderer) {
+        renderer.render({ container: this.emptyLayer, target: this.maps.light, clear: true });
     }
 
     /** Dibuja las capas que tapan la luz en el mapa de oclusión, con la transformación de cada una dentro de `world`. */

@@ -32,6 +32,7 @@ test("la pantalla de controles se abre desde la fila Controles, cambia de pesta√
     assert.ok(screens.help.el.hidden);
 
     tap(game, stick(0, -1));
+    tap(game, stick(0, -1));
     assert.equal(MENU.rows[menu.cursor].id, "controls");
     tap(game, { buttons: [A] });
     assert.ok(!screens.help.el.hidden, "A sobre la fila abre la pantalla");

@@ -1,4 +1,5 @@
 import { clampUnit } from "../core/math/scalar.js";
+import { KEYBOARD_DEVICE } from "../input/Input.js";
 import { WEAPON_GLYPHS, WEAPON_GLYPH_SIDE, WEAPON_ICONS } from "./weaponGlyphs.js";
 
 /**
@@ -15,6 +16,9 @@ const WEAPON_SYMBOLS = WEAPON_ICONS.map(
 ).join("\n");
 
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"';
+
+/** Trazo de las ondas del altavoz: más fino que el resto (2,3) para que las dos ondas no se pegueen. */
+const SPEAKER_WAVES = 'fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"';
 
 /** Sprite SVG con todos los íconos de 24 × 24: los de armas rellenos y el resto con trazo de 2,5 redondeado. */
 export const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -47,6 +51,17 @@ ${WEAPON_SYMBOLS}
 <symbol id="i-eye" viewBox="0 0 24 24"><g ${STROKE}><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
 <symbol id="i-vec" viewBox="0 0 24 24"><path ${STROKE} d="M4 20L19 5M12 5h7v7"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path ${STROKE} d="M4 4v16h16M8 15l3.5-4 3 2.5L19 8"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><g ${STROKE}><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></g></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4.5v15L7 15H3z"/><path ${SPEAKER_WAVES} d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4.5v15L7 15H3z"/><path ${SPEAKER_WAVES} d="M15.5 9l5 6M20.5 9l-5 6"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path fill="currentColor" d="M9 5.5l11-2.5v12.2a3 3 0 1 1-2-2.8V7.2L11 8.8v8.4a3 3 0 1 1-2-2.8z"/></symbol>
+<symbol id="i-burst" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/></symbol>
+<symbol id="i-display" viewBox="0 0 24 24"><path ${STROKE} d="M3.5 4.5h17a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1zM8.5 20.5h7M12 16.5v4"/></symbol>
+<symbol id="i-preset" viewBox="0 0 24 24"><path fill="currentColor" d="M3 19h4v-5H3zM10 19h4V9h-4zM17 19h4V4h-4z"/></symbol>
+<symbol id="i-light" viewBox="0 0 24 24"><path ${STROKE} d="M9 17h6M10 20.5h4M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.7.5 1.1v2h5v-2c0-.4.1-.8.5-1.1A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><g ${STROKE}><path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></g></symbol>
+<symbol id="i-res" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h5v5H3zM10 3h4v5h-4zM16 3h5v5h-5zM3 10h5v4H3zM10 10h4v4h-4zM16 10h5v4h-5zM3 16h5v5H3zM10 16h4v5h-4zM16 16h5v5h-5z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g ${STROKE}><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></g></symbol>
 </defs></svg>`;
 
 /**
@@ -85,8 +100,21 @@ export function keyGlyph(label) {
     return `<span class="k${mouse ? " mouse" : ""}">${label}</span>`;
 }
 
-/** Par glifo + ícono de la barra de ayuda (`.hint`): `glyphs` ya son HTML. */
+/** Par glifo + ícono de la barra de ayuda (`.hint`): `glyphs` ya son HTML. */
 export const hint = (glyphs, iconName) => `<span class="hint">${glyphs.join("")}${icon(iconName)}</span>`;
+
+/**
+ * Barra de ayuda de una pantalla: un `hint` por par. Cada par trae `pad` (nombres de glifos de `padGlyph`) y `kb` (nombres
+ * de teclas de `keyGlyph`, o `null` si el par no aplica al teclado) y su ícono; `device` elige cuáles se dibujan.
+ */
+export const hintsHtml = (pairs, device) =>
+    pairs
+        .map((pair) => {
+            const names = device === KEYBOARD_DEVICE ? pair.kb : pair.pad;
+            if (!names) return "";
+            return hint(names.map((name) => (device === KEYBOARD_DEVICE ? keyGlyph(name) : padGlyph(name))), pair.icon);
+        })
+        .join("");
 
 /** Crea un elemento `tag` con `className`, lo agrega a `parent` y le pone `content` como texto si se da. */
 export function make(doc, tag, className, parent, content) {

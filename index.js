@@ -11,7 +11,10 @@ import { Camera } from "./src/render/camera.js";
 import { createScene } from "./src/render/scene.js";
 import { LevelView } from "./src/render/levelView.js";
 import { BackgroundView } from "./src/render/backgroundView.js";
-import { createLiquidFilter, updateLiquidFilter } from "./src/render/liquidFilter.js";
+import { createLiquidFilter, setLiquidFilterGlow, setLiquidFilterRefraction, updateLiquidFilter } from "./src/render/liquidFilter.js";
+import { FILTER_RESOLUTIONS, setFilterResolution } from "./src/render/renderQuality.js";
+import { Settings } from "./src/settings/settings.js";
+import { SettingsScreen } from "./src/ui/settingsScreen.js";
 import { LEVEL, buildLevel } from "./src/level/level.js";
 import { SANDBOX } from "./src/level/sandbox.js";
 import { Puddles } from "./src/level/puddles.js";
@@ -172,10 +175,26 @@ const robotTextures = await loadRobotTextures();
 const gameContainer = document.getElementById("gameContainer");
 const scene = await createScene({ container: gameContainer, width: window.innerWidth, height: window.innerHeight });
 const debugPanel = new DebugPanel(document, gameContainer, MENU_ROWS);
+const settings = new Settings({ storage: menuStorage() });
+
+/** Aplica a un filtro de capa de líquido los efectos de Ajustes que le tocan: la refracción del agua y el brillo de la lava. */
+function applyLiquidEffects(filter, kind) {
+    const look = lookOf(kind);
+    if (kind === FLUID.WATER) setLiquidFilterRefraction(filter, settings.get("refraction") ? look.refraction : 0);
+    if (kind === FLUID.LAVA) setLiquidFilterGlow(filter, settings.get("lavaGlow") ? look.glow : 0);
+}
+
+/** Filtro de la capa de líquido de `kind`, creado con los efectos de Ajustes que valen ahora. */
+function createLayerFilter(kind) {
+    const filter = createLiquidFilter(lookOf(kind));
+    applyLiquidEffects(filter, kind);
+    return filter;
+}
+
 const fluidLayers = new FluidLayers({
     renderer: scene.application.renderer,
     parent: scene.fluidParent,
-    createFilter: (kind) => createLiquidFilter(lookOf(kind)),
+    createFilter: createLayerFilter,
     updateFilter: updateLiquidFilter,
     pixelsPerMeter: PIXELS_PER_METER,
 });
@@ -306,6 +325,7 @@ const urlBots = botParam === null ? null : botParam.split(",").map((n) => Number
 const menu = new Menu({ storage: menuStorage() });
 const asignacion = new ControlsScreen({ storage: menuStorage() });
 const ayuda = new HelpScreen();
+const settingsScreen = new SettingsScreen(settings);
 const pausa = new Menu({ table: PAUSE });
 let pantalla = "menu";
 let pausaPantalla = "menu";
@@ -386,7 +406,6 @@ const particleSystem = createParticleSystem(world, SHOT_SYSTEM);
 const store = new ParticleStore(particleSystem, SHOT_SYSTEM);
 const lightSet = createLightSet();
 const robotFilter = createRobotFilter();
-scene.ragdollLayer.filters = [robotFilter];
 const lightSourceOfKind = buildKindSources({ lava: FLUID.LAVA, acid: FLUID.ACID });
 const lightView = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
 const lightScreenOrigin = { originX: 0, originY: 0, pixelsPerMeter: 1, viewHeight: 1 };
@@ -548,6 +567,41 @@ const audio = new GameAudio();
 audio.load();
 window.addEventListener("keydown", () => audio.unlock());
 window.addEventListener("pointerdown", () => audio.unlock());
+
+/** Aplica los efectos gráficos de Ajustes (docs/design/18-interfaz.md §3.11) a las vistas, sin recargar. */
+function applyGraphicsSettings() {
+    setFilterResolution(FILTER_RESOLUTIONS[settings.get("resolution")]);
+    levelView.setMaterialDetail(settings.get("materials"));
+    scene.ragdollLayer.filters = settings.get("metal") ? [robotFilter] : [];
+    waterView.setRefraction(settings.get("refraction") ? lookOf(FLUID.WATER).refraction : 0);
+    fluidLayers.forEachFilter(applyLiquidEffects);
+    backgroundView.setParallax(settings.get("parallax"));
+    scene.setLightMapEnabled(settings.get("light"));
+}
+
+/** Versión de `settings` que ya está aplicada al audio y a las vistas; -1 hasta la primera aplicación. */
+let appliedSettingsVersion = -1;
+
+/** Lleva los ajustes al audio y a las vistas si cambiaron desde la última vez. */
+function syncSettings() {
+    if (settings.version === appliedSettingsVersion) return;
+    appliedSettingsVersion = settings.version;
+    audio.setVolumes({ music: settings.volumeFraction("music"), sfx: settings.volumeFraction("sfx") });
+    applyGraphicsSettings();
+}
+
+/**
+ * Un frame de la pantalla de Ajustes: aplica las intenciones del menú, lleva el cambio al audio y a las vistas y hace sonar
+ * el evento (en Efectos, el golpe de prueba con el volumen nuevo). Devuelve verdadero cuando el jugador vuelve.
+ */
+function updateSettingsScreen() {
+    const event = settingsScreen.update(input.menu);
+    syncSettings();
+    const { previewSound } = settingsScreen.row;
+    if (event === "value" && previewSound) audio.play(previewSound, "settings", uiNow);
+    else if (event) audio.playUi(event, uiNow);
+    return event === "back";
+}
 const muertos = new WeakSet();
 const STEP_MIN_SPEED = 1;
 let lastMatchState = match.state;
@@ -917,7 +971,7 @@ function debugTerrainRefs() {
 /** Solo para las pruebas en Node (`tests/helpers/game.js`): expone el estado del juego en `globalThis.game`. */
 if (globalThis.__TEST_HOOKS__) {
     globalThis.game = {
-        asignacion, ayuda, pausa, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, arrancarPartida,
+        asignacion, ayuda, pausa, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, arrancarPartida,
         get flood() { return flood; },
         get pickups() { return pickups; },
         get crates() { return crates; },
@@ -937,6 +991,10 @@ const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ?
  * reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles, B vuelve a la pausa.
  */
 function simularPausa() {
+    if (pausaPantalla === "settings") {
+        if (updateSettingsScreen()) pausaPantalla = "menu";
+        return;
+    }
     if (pausaPantalla === "controles") {
         const pestana = ayuda.tab;
         if (ayuda.update(input.menu) === "back") {
@@ -958,6 +1016,10 @@ function simularPausa() {
         audio.playUi("confirm", uiNow);
         ayuda.open();
         pausaPantalla = "controles";
+    } else if (salida === "settings") {
+        audio.playUi("confirm", uiNow);
+        settingsScreen.open();
+        pausaPantalla = "settings";
     } else if (salida === "quit") {
         match.quit();
         resetRound();
@@ -996,6 +1058,8 @@ function simular(frameDt, enTitulo, realFrameDt) {
                 asignacion.save();
                 arrancarPartida();
             } else if (salida === "back") pantalla = "menu";
+        } else if (pantalla === "settings") {
+            if (updateSettingsScreen()) pantalla = "menu";
         } else if (pantalla === "controles") {
             const pestana = ayuda.tab;
             if (ayuda.update(input.menu) === "back") {
@@ -1014,6 +1078,9 @@ function simular(frameDt, enTitulo, realFrameDt) {
             if (salida === "controls") {
                 ayuda.open();
                 pantalla = "controles";
+            } else if (salida === "settings") {
+                settingsScreen.open();
+                pantalla = "settings";
             } else if (salida === "play") {
                 asignacion.open(dispositivos);
                 if (urlBots) arrancarPartida();
@@ -1149,7 +1216,8 @@ const WEAPON_ICONS = { [FLUID.WATER]: "agua", [FLUID.ACID]: "acido", [FLUID.LAVA
 const hudScreen = { x: 0, y: 0 };
 const wheelScreen = { x: 0, y: 0, width: 0, height: 0 };
 const hudTorso = { x: 0, y: 0 };
-const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign" };
+const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign", settings: "settings" };
+const PAUSE_SCREEN_NAMES = { menu: "pause", controles: "help", settings: "settings" };
 
 /** Datos planos de este frame para `hud.update` (ver `src/ui/hud.js`); la altura sobre el agua usa la misma superficie con la que `damage` decide el cortocircuito. */
 function hudData(frameDt, now) {
@@ -1317,20 +1385,22 @@ function loop(nowMs) {
     lightView.maxX = camera.x + camera.viewW / (2 * scale);
     lightView.minY = bottom;
     lightView.maxY = camera.y + camera.viewH / (2 * scale);
-    gatherLights({
-        positions: Box2D.HEAPF32,
-        firstValue: wordIndexOf(Box2D.getPointer(particleSystem.GetPositionBuffer())),
-        count: particleSystem.GetParticleCount(),
-        materialAt: lightMaterialAt,
-        sourceOfKind: lightSourceOfKind,
-        view: lightView,
-        output: lightSet,
-    });
-    players.forEach((player, k) => {
-        if (player.dead) return;
-        const head = player.rag.bodies.get(HEAD_BODY).GetPosition();
-        addRobotLight(lightSet, head.get_x(), head.get_y(), PLAYER_LIGHT_COLORS[k]);
-    });
+    if (settings.get("light")) {
+        gatherLights({
+            positions: Box2D.HEAPF32,
+            firstValue: wordIndexOf(Box2D.getPointer(particleSystem.GetPositionBuffer())),
+            count: particleSystem.GetParticleCount(),
+            materialAt: lightMaterialAt,
+            sourceOfKind: lightSourceOfKind,
+            view: lightView,
+            output: lightSet,
+        });
+        players.forEach((player, k) => {
+            if (player.dead) return;
+            const head = player.rag.bodies.get(HEAD_BODY).GetPosition();
+            addRobotLight(lightSet, head.get_x(), head.get_y(), PLAYER_LIGHT_COLORS[k]);
+        });
+    } else lightSet.count = 0;
     debug.mark("luces");
     lightScreenOrigin.originX = scene.world.position.x;
     lightScreenOrigin.originY = scene.world.position.y;
@@ -1418,13 +1488,15 @@ function loop(nowMs) {
             choice: menu.choice,
             helpView: ayuda.view,
             assignView: asignacion.view,
+            settingsView: settingsScreen.view,
         });
     } else if (match.state === "paused") {
         screens.update({
-            screen: pausaPantalla === "menu" ? "pause" : "help",
+            screen: PAUSE_SCREEN_NAMES[pausaPantalla],
             device: uiDevice,
             pauseView: pausa.view,
             helpView: ayuda.view,
+            settingsView: settingsScreen.view,
         });
     } else screens.update({ screen: null });
     if (bench) {
@@ -1433,4 +1505,5 @@ function loop(nowMs) {
     }
     requestAnimationFrame(loop);
 }
+syncSettings();
 requestAnimationFrame(loop);

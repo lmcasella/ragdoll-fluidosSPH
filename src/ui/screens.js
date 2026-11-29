@@ -1,10 +1,11 @@
 import { HELP } from "./menu.js";
+import { SettingsView } from "./settingsView.js";
 import { KEYBOARD_DEVICE } from "../input/Input.js";
-import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hint, make, html, flag, restart, custom } from "./uikit.js";
+import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hintsHtml, make, html, flag, restart, custom } from "./uikit.js";
 
 /**
  * Menú principal, pantalla de controles y asignación de controles en HTML y CSS (#216, docs/design/18-interfaz.md
- * §3.1 a §3.3, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
+ * §3.1 a §3.3 y §3.11, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
  * `HelpScreen.view`, `ControlsScreen.view`) y nunca decide ni lee dispositivos. Medidas en px de referencia sobre 1920 × 1080.
  */
 
@@ -46,15 +47,6 @@ const HINTS = {
         { pad: ["B"], kb: ["Esc"], icon: "back" },
     ],
 };
-
-const hintsHtml = (pairs, device) =>
-    pairs
-        .map((pair) => {
-            const names = device === KEYBOARD_DEVICE ? pair.kb : pair.pad;
-            if (!names) return "";
-            return hint(names.map((n) => (device === KEYBOARD_DEVICE ? keyGlyph(n) : padGlyph(n))), pair.icon);
-        })
-        .join("");
 
 const botValue = (id) =>
     id === "dummy"
@@ -116,6 +108,7 @@ export class Screens {
         this.help = this.buildHelp();
         this.assign = this.buildAssign();
         this.pause = this.buildPause();
+        this.settings = new SettingsView(doc, this.stage);
     }
 
     buildPause() {
@@ -133,6 +126,7 @@ export class Screens {
         };
         add("resume", "m-pause", ["play"], "Continuar");
         add("controls", "m-pause", ["pad", "kb"], "Controles");
+        add("settings", "m-pause", ["gear"], "Ajustes");
         add("quit", "m-pause", ["home"], "Menú");
         const hints = make(doc, "div", "hintbar", el);
         return { el, rows, hints };
@@ -158,6 +152,9 @@ export class Screens {
         const link = make(doc, "div", "mrow m-controls link", col);
         make(doc, "span", "ricon", link).innerHTML = icon("pad") + icon("kb");
         rows.controls = { el: link };
+        const settingsLink = make(doc, "div", "mrow m-controls link", col);
+        make(doc, "span", "ricon", settingsLink).innerHTML = icon("gear");
+        rows.settings = { el: settingsLink };
         const play = make(doc, "div", "mrow m-play play", col);
         make(doc, "span", "ricon", play).innerHTML = icon("play");
         rows.play = { el: play };
@@ -219,21 +216,23 @@ export class Screens {
 
     /**
      * Actualiza la capa con el estado de este frame:
-     * - `screen`: "menu", "help", "assign", "pause" o `null` (en la partida: toda la capa con `display: none`);
+     * - `screen`: "menu", "help", "assign", "settings", "pause" o `null` (en la partida: toda la capa con `display: none`);
      * - `device`: "pad" o "keyboard", los glifos que se muestran (el último dispositivo usado en la pantalla);
      * - `menu`: `Menu.view`, `choice`: `Menu.choice`, `helpView`: `HelpScreen.view`, `assignView`: `ControlsScreen.view`
-     *   y `pauseView`: `Menu.view` del menú de pausa.
+     *   `pauseView`: `Menu.view` del menú de pausa y `settingsView`: `SettingsScreen.view`.
      */
-    update({ screen, device, menu, choice, helpView, assignView, pauseView }) {
+    update({ screen, device, menu, choice, helpView, assignView, pauseView, settingsView }) {
         flag(this.root, "off", screen === null);
         flag(this.menu.el, "off", screen !== "menu");
         flag(this.help.el, "off", screen !== "help");
         flag(this.assign.el, "off", screen !== "assign");
         flag(this.pause.el, "off", screen !== "pause");
+        flag(this.settings.el, "off", screen !== "settings");
         if (screen === "pause") this.updatePause(pauseView, device);
         else if (screen === "menu") this.updateMenu(menu, device);
         else if (screen === "help") this.updateHelp(helpView, device);
         else if (screen === "assign") this.updateAssign(assignView, choice, device);
+        else if (screen === "settings") this.settings.update(settingsView, device);
     }
 
     updateMenu(rows, device) {

@@ -111,6 +111,7 @@ Navegación: arriba/abajo cambia de fila con repetición, izquierda/derecha camb
 | Mapa | 120 | `i-map` | Miniatura 160 × 90 del mapa (Clásico: pileta entre dos plataformas; Infinito: plataformas escalonadas con agua abajo e `i-up`; Sandbox: piezas sueltas a distintas alturas, una rampa, una atravesable con borde punteado, un vidrio celeste translúcido, una caja y charcos de lava, miel, ácido, agua y piedra). Sin nombre ni descripción |
 | Bot | 88 | `i-bot` | Fácil · Normal · Difícil = 1 · 2 · 3 de 3 `i-pip` (24, separación 10, llenos `--text`, vacíos `--line-2`); Muñeco = `i-dummy` 36 |
 | Controles | 76 | `i-pad` + `i-kb` | Fila-enlace: abre 3.2 |
+| Ajustes | 76 | `i-gear` | Fila-enlace: abre 3.13 |
 | ▶ | 104 | — | Botón primario, `i-play` 48: abre 3.3 |
 
 - Barra de ayuda centrada a 34 del borde inferior: `[cruceta] i-updown · [L] i-swap · [A] i-ok`.
@@ -220,6 +221,12 @@ Se abre y se cierra con un solo botón (F3 o L3 + R3) en cualquier modo y mapa, 
 - **Vista**: Estadísticas, Fluidos, Velocidades, Fuerzas, Columnas, Bots y Terreno; las estadísticas, si están encendidas, van debajo de las filas.
 - Navegación: ↑ ↓ cambian de fila, ◀ ▶ o A cambian el valor (el selector de bot se queda en sus extremos y atenúa la flecha), B o el mismo botón cierran. Abajo, una barra de ayuda con los glifos del dispositivo en uso.
 
+### 3.13 Ajustes
+Se abre desde la fila **Ajustes** (engranaje) del menú principal, entre Controles y ▶, y del menú de pausa, entre Controles y Menú; B vuelve a donde se entró con el foco en esa fila, y Start no hace nada. Pantalla con velo lateral (el escenario o la partida congelada se ve a la derecha, así los cambios de Gráficos se ven en vivo) y dos pestañas con palabra, **Audio** y **Gráficos**, que se cambian con LB/RB (Q/E de respaldo). Al entrar: pestaña Audio con el foco en su primera fila; cada pestaña recuerda su fila mientras la pantalla está abierta. Debajo de las filas, la descripción de la fila enfocada. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §4.
+- **Audio:** Música y Efectos, de 0 a 100 % en pasos de 5 % (con repetición al mantener). 100 % es la mezcla de siempre y el control solo baja; la ganancia sigue una curva cuadrática para que los pasos bajos se noten. La música sigue sonando mientras se ajusta y cada paso de Efectos suena un golpe de prueba con el volumen nuevo. Los sonidos de interfaz siguen al volumen de Efectos.
+- **Gráficos:** fila Calidad (Baja · Media · Alta · Personalizada) y un interruptor por efecto (materiales de plataformas, luz dinámica, robots de metal, refracción del agua, brillo de la lava, fondo con parallax) más Resolución de efectos (Completa o Reducida, que siempre muestra "Menos nitidez"). Baja, Media y Alta reescriben los siete efectos; tocar uno solo deja la combinación y, si no coincide con un preset, Calidad pasa a Personalizada (no se elige con las flechas). Por defecto Alta, que es todo encendido con resolución completa y lo que el juego dibuja sin tocar nada. Cada cambio se aplica al instante, sin recargar. Apagado: las plataformas se ven de un solo tono, los robots sin reflejos de metal, sin luces puntuales (queda la luz general), sin deformación detrás del agua, sin halo alrededor de la lava y sin las capas del fondo (queda el cielo).
+- La elección se recuerda entre sesiones; sin almacenamiento disponible, el juego arranca en Alta y 100 %.
+- Navegación: ↑ ↓ fila (con repetición), ◀ ▶ cambian el valor (el deslizador ±5 %, el interruptor alterna), A alterna un interruptor o avanza Calidad y Resolución (en un deslizador no hace nada).
 ## 4. Sonidos de interfaz
 
 Archivos en `audio/ui/` (los `menu_*.wav` no se usan). Un solo sonido de interfaz a la vez: uno nuevo corta al anterior. La navegación con repetición suena como mucho una vez cada 70 ms. Volumen de interfaz −6 dB respecto de los golpes.
@@ -227,8 +234,8 @@ Archivos en `audio/ui/` (los `menu_*.wav` no se usan). Un solo sonido de interfa
 | Evento | Sonido |
 |---|---|
 | Mover el foco (fila en menú, llamada en controles) | `ui_select` |
-| Cambiar un valor de selector (◀ ▶) | `ui_submit1` |
-| Cambiar de pestaña en controles (LB/RB) | `ui_submit2` |
+| Cambiar un valor de selector (◀ ▶) o de Ajustes | `ui_submit1` (en Efectos lo reemplaza el golpe de prueba `hit`) |
+| Cambiar de pestaña en controles o en Ajustes (LB/RB) | `ui_submit2` |
 | Abrir controles o pasar a la asignación (A sobre la fila-enlace o ▶) | `ui_confirm` |
 | Volver (B, Esc, `i-home` en fin de partida) | `ui_back` |
 | Empezar la partida (Start en la asignación) y revancha | `ui_play` |

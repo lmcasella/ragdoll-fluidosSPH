@@ -1,7 +1,7 @@
 import { clamp } from "./math/scalar.js";
 
-/** Tipos de fila de un menú de filas como datos: un interruptor (sí/no) o un selector de opciones `{ id, label }`. */
-export const ROW_KIND = { SWITCH: "switch", SELECT: "select" };
+/** Tipos de fila de un menú de filas como datos: un interruptor (sí/no), un selector de opciones `{ id, label }` o un deslizador numérico. */
+export const ROW_KIND = { SWITCH: "switch", SELECT: "select", SLIDER: "slider" };
 
 /**
  * Id de la opción que sigue a `currentId` en `options`, `direction` lugares hacia adelante (+1) o atrás (-1). Con `wrap`

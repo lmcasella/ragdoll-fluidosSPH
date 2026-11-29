@@ -14,7 +14,8 @@ const B = 1;
 const SELECT = 8;
 const START = 9;
 const DPAD = { up: 12, down: 13, left: 14, right: 15 };
-const ROW = { map: 0, difficulty: 1, controls: 2, play: 3 };
+/** Índice de cada fila del menú principal, por id. */
+const ROW = Object.fromEntries(MENU.rows.map((row, index) => [row.id, index]));
 
 /**
  * Abre el título con `pads` gamepads sueltos (0, 1 o 2). Con `search` se simula la URL y con `storage` el
@@ -67,8 +68,10 @@ test("menu: se recorre entera y se arranca la partida solo con gamepad (stick, c
     const { menu, match } = game.state;
     assert.equal(match.state, "title");
     assert.equal(menu.cursor, ROW.play);
-    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "play"], "Mapa primero, fila de controles y sin fila de modo");
+    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "settings", "play"], "Mapa primero, filas de controles y ajustes, y sin fila de modo");
 
+    tap(game, stick(0, -1));
+    assert.equal(menu.cursor, ROW.settings);
     tap(game, stick(0, -1));
     assert.equal(menu.cursor, ROW.controls);
     tap(game, stick(0, -1));
@@ -80,6 +83,8 @@ test("menu: se recorre entera y se arranca la partida solo con gamepad (stick, c
     assert.equal(menu.choice.difficulty, "easy");
     tap(game, { buttons: [DPAD.down] });
     assert.equal(menu.cursor, ROW.controls);
+    tap(game, { buttons: [DPAD.down] });
+    assert.equal(menu.cursor, ROW.settings);
     tap(game, { buttons: [DPAD.down] });
     assert.equal(menu.cursor, ROW.play);
     tap(game, button(DPAD.down));
@@ -320,6 +325,8 @@ test("menu: el teclado navega como respaldo (flechas, WASD, Enter)", async () =>
     const game = await title();
     const { menu, match } = game.state;
     key(game, "ArrowUp");
+    assert.equal(menu.cursor, ROW.settings);
+    key(game, "ArrowUp");
     assert.equal(menu.cursor, ROW.controls);
     key(game, "KeyW");
     assert.equal(menu.cursor, ROW.difficulty);
@@ -343,11 +350,12 @@ test("menu: con el gamepad empujando, el teclado no lo pisa", async () => {
     game.emit("keydown", { code: "KeyS", preventDefault() {} });
     game.setPad(0, stick(0, -1));
     game.frames(1);
-    assert.equal(menu.cursor, ROW.controls, "el stick arriba gana sobre abajo del teclado");
+    assert.equal(menu.cursor, ROW.settings, "el stick arriba gana sobre abajo del teclado");
     game.setPad(0);
     game.emit("keyup", { code: "KeyS" });
     game.frames(2);
 
+    tap(game, stick(0, -1));
     tap(game, stick(0, -1));
     assert.equal(menu.cursor, ROW.difficulty);
     tap(game, { buttons: [DPAD.right] });
@@ -365,7 +373,7 @@ test("menu: mantener el stick no saltea filas (retardo y repetición)", async ()
     menu.cursor = ROW.play;
     game.setPad(0, stick(0, -1));
     game.frames(12);
-    assert.equal(menu.cursor, ROW.controls, "0,2 s mantenido mueve una sola fila");
+    assert.equal(menu.cursor, ROW.settings, "0,2 s mantenido mueve una sola fila");
     game.frames(48);
     console.log(`tras 1 s mantenido el cursor está en la fila ${menu.cursor}`);
     assert.equal(menu.cursor, ROW.map, "llega al tope sin pasarse");

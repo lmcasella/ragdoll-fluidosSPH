@@ -1,5 +1,5 @@
 import { SURFACES, surfaceOf } from "../level/surfaces.js";
-import { createSurfaceFilter, encodeSurface, setSurfaceFilterLights, updateSurfaceFilter } from "./surfaceFilter.js";
+import { createSurfaceFilter, encodeSurface, setSurfaceFilterDetail, setSurfaceFilterLights, updateSurfaceFilter } from "./surfaceFilter.js";
 
 /**
  * Nivel estático como geometría de `PIXI.Graphics`, que PIXI conserva entre frames (ver `docs/design/07-sph.md` §7.4).
@@ -143,6 +143,14 @@ export class LevelView {
      */
     setLights(lightSet) {
         setSurfaceFilterLights(this.surfaceFilter, lightSet);
+    }
+
+    /**
+     * Enciende o apaga el detalle de los materiales de los sólidos fijos y las rompibles, sin redibujar nada (docs/design/18-interfaz.md §3.11).
+     * @param {boolean} detailed verdadero para el aspecto completo; falso, un solo tono por material
+     */
+    setMaterialDetail(detailed) {
+        setSurfaceFilterDetail(this.surfaceFilter, detailed);
     }
 
     /**

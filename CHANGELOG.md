@@ -6,6 +6,7 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 ## [Unreleased]
 
 ### Added
+- Menú de Ajustes, con una fila nueva (engranaje) en el menú principal y en el de pausa, y dos pestañas que se cambian con LB/RB (Q/E con el teclado). **Audio:** volumen de Música y de Efectos de 0 a 100 % en pasos de 5 %, sobre la mezcla de siempre; cada paso de Efectos suena un golpe de prueba (#138). **Gráficos:** Calidad Baja, Media, Alta o Personalizada, un interruptor por efecto (materiales de plataformas, luz dinámica, robots de metal, refracción del agua, brillo de la lava y fondo con parallax) y Resolución de efectos Completa o Reducida (con el aviso "Menos nitidez"); cada cambio se ve al instante y por defecto es Alta, lo que el juego dibujaba hasta ahora (#365). La elección se recuerda entre sesiones.
 - Trucos en el menú de debug (F3 o L3 + R3), siempre disponibles en cualquier modo y mapa: Modo dios de J1 y de J2 (no reciben daño), Líquido infinito (los tanques de los dos jugadores no se vacían) y Bot de J1 y de J2 (Fácil, Normal, Difícil o Muñeco; toma el control de ese lugar aunque tenga dispositivo y con "—" vuelve a su dispositivo) (#361).
 
 - Mapa Sandbox en el selector de mapas: una muestra de pisos de acero, hormigón y vidrio, paredes, plataformas atravesables y rompibles, ítems de cada arma y de reparación en cajas, y charcos de lava, miel, agua, ácido y piedra que arrancan en reposo. No tiene fin de ronda (el reloj muestra "—") ni agua que sube; un robot a 0 de vida queda en nocaut y se levanta como en Infinito (#361).

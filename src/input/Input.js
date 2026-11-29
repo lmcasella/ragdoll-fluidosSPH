@@ -54,7 +54,7 @@ export const PAD = {
 /**
  * Controles del menú, independientes de los de juego. Gamepad (mapeo "standard", cualquier pad real conectado):
  * `confirm` son A y Start; `back`, B; la cruceta son los botones 12 a 15; el stick izquierdo usa `STICK_DEADZONE`.
- * Teclado de respaldo (KeyboardEvent.code): el gamepad gana siempre que empuja un eje.
+ * Teclado de respaldo (KeyboardEvent.code): el gamepad gana siempre que empuja un eje; Q y E (`tabPrev`, `tabNext`) son LB y RB.
  */
 export const MENU_CONTROLS = {
     pad: { confirm: [0, 9], back: [1], up: 12, down: 13, left: 14, right: 15, tabPrev: 4, tabNext: 5 },
@@ -65,6 +65,8 @@ export const MENU_CONTROLS = {
         right: ["ArrowRight", "KeyD"],
         confirm: ["Enter", "NumpadEnter"],
         back: ["Escape"],
+        tabPrev: ["KeyQ"],
+        tabNext: ["KeyE"],
     },
 };
 
@@ -368,6 +370,7 @@ export class Input {
         this.devices = devices;
         dir.x ||= (held(keys.right) ? 1 : 0) - (held(keys.left) ? 1 : 0);
         dir.y ||= (held(keys.down) ? 1 : 0) - (held(keys.up) ? 1 : 0);
+        tab ||= (tapped(keys.tabNext) ? 1 : 0) - (tapped(keys.tabPrev) ? 1 : 0);
         const keyUsed = Object.values(keys).flat().some((c) => this.pressed.has(c));
         return {
             x: this.repeatMenu(this.menuRepeat.x, dir.x, now),

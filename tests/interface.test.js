@@ -97,11 +97,13 @@ test("el menú se navega con gamepad y el DOM refleja el foco y los valores", as
     assert.ok(!row(game, "map").el.classes.has("focus"));
 
     tap(game, stick(0, -1));
-    assert.ok(row(game, "controls").el.classes.has("focus") && !row(game, "play").el.classes.has("focus"));
+    assert.ok(row(game, "settings").el.classes.has("focus") && !row(game, "play").el.classes.has("focus"));
+    tap(game, stick(0, -1));
+    assert.ok(row(game, "controls").el.classes.has("focus"));
     tap(game, stick(0, -1));
     tap(game, stick(0, -1));
     assert.ok(row(game, "map").el.classes.has("focus"));
-    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "play"]);
+    assert.deepEqual(MENU.rows.map((r) => r.id), ["map", "difficulty", "controls", "settings", "play"]);
 
     assert.equal(menu.choice.map, "infinite");
     assert.ok(row(game, "map").val.innerHTML.includes("#40dcff"), "miniatura del mapa Infinito");
