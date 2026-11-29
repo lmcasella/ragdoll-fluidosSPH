@@ -4,7 +4,8 @@ import {
     STEP_SETTINGS,
 } from "./lib/ragimporter.js";
 import { ActiveRagdoll } from "./src/ragdoll/ActiveRagdoll.js";
-import { Input, KEYBOARD_DEVICE } from "./src/input/Input.js";
+import { Input } from "./src/input/Input.js";
+import { randomSeed } from "./src/core/math/random.js";
 import { Bot, botConfig } from "./src/ai/bot.js";
 import { Menu, ControlsScreen, HelpScreen, PAUSE } from "./src/ui/menu.js";
 import { Camera } from "./src/render/camera.js";
@@ -326,7 +327,7 @@ const asignacion = new ControlsScreen({ storage: menuStorage() });
 const ayuda = new HelpScreen();
 const settingsScreen = new SettingsScreen(settings);
 const pausa = new Menu({ table: PAUSE });
-let pantalla = "menu";
+let menuScreen = "menu";
 let pauseScreen = "menu";
 let uiNow = 0;
 let uiDevice = "pad";
@@ -335,7 +336,7 @@ let knownDevices = null;
 
 /** Pantalla de interfaz visible: `menu`, `controles`, `asignacion`, `pausa`, `pausa-controles`, `final` (fin de partida) o `null` durante la partida. */
 const pantallaActual = () => {
-    if (match.state === "title") return pantalla;
+    if (match.state === "title") return menuScreen;
     if (match.state === "matchOver") return "final";
     if (match.state === "paused") return pauseScreen === "menu" ? "pausa" : "pausa-controles";
     return null;
@@ -368,7 +369,7 @@ let appliedCheatBots = players.map(() => null);
 
 /** Pone en el lugar `k` un bot con el preset de `difficulty`. */
 function seatBot(k, difficulty) {
-    const seed = Number.isFinite(botSeed) ? botSeed + k : (Math.random() * 2 ** 32) >>> 0;
+    const seed = Number.isFinite(botSeed) ? botSeed + k : randomSeed();
     bots.set(k, new Bot({ k, world, config: botConfig(difficulty), seed, level: levelData() }));
 }
 
@@ -496,7 +497,7 @@ function disposePickups() {
 buildPickups(LEVEL.pickups, LEVEL);
 
 /** Semilla del mapa infinito: `?seed=N` la fija para todas las rondas; si no, es nueva en cada ronda. */
-const mapSeed = () => (Number.isFinite(botSeed) ? botSeed : (Math.random() * 2 ** 32) >>> 0);
+const mapSeed = () => (Number.isFinite(botSeed) ? botSeed : randomSeed());
 
 const lastSupport = new WeakMap();
 
@@ -605,8 +606,7 @@ function syncSettings() {
  * menú, Start es también confirmar): cambiaría un ajuste a quien solo quería volver a jugar. Devuelve verdadero cuando el jugador vuelve.
  */
 function updateSettingsScreen() {
-    const startPressed = input.devices.some((device) => device.kind !== KEYBOARD_DEVICE && device.start);
-    const event = settingsScreen.update(startPressed ? { ...input.menu, confirm: false } : input.menu);
+    const event = settingsScreen.update(input.menu.start ? { ...input.menu, confirm: false } : input.menu);
     syncSettings();
     const { previewSound } = settingsScreen.row;
     if (event === "value" && previewSound) audio.play(previewSound, "settings", uiNow);
@@ -668,25 +668,25 @@ function sonarEventos(now) {
 }
 
 /**
- * Sonido de la asignación de controles de este frame: `antes` es `ControlsScreen.view.devices` por `id` antes de
+ * Sonido de la asignación de controles de este frame: `previousDevices` es `ControlsScreen.view.devices` por `id` antes de
  * aplicar las intenciones y `choice` lo que devolvió `update`. Sumar, quitar y mover una ficha suenan distinto,
  * y empujar contra la pared suena como lo bloqueado.
  */
-function sonarAsignacion(antes, choice) {
-    const ahora = asignacion.view.devices;
-    let evento = null;
-    for (const d of ahora) {
-        const previo = antes.get(d.id);
-        if (!previo) continue;
-        if (d.joined && !previo.joined) evento = "join";
-        else if (d.column !== previo.column) evento ??= d.column === 1 ? "leave" : "move";
+function playAssignmentSound(previousDevices, choice) {
+    const currentDevices = asignacion.view.devices;
+    let event = null;
+    for (const d of currentDevices) {
+        const previous = previousDevices.get(d.id);
+        if (!previous) continue;
+        if (d.joined && !previous.joined) event = "join";
+        else if (d.column !== previous.column) event ??= d.column === 1 ? "leave" : "move";
     }
-    if (!evento) {
-        const empujo = input.devices.some((d) => d.x && asignacion.ids.includes(d.id));
-        if (empujo) evento = "denied";
+    if (!event) {
+        const pushedWall = input.devices.some((d) => d.x && asignacion.ids.includes(d.id));
+        if (pushedWall) event = "denied";
     }
-    if (!evento && choice === "back") evento = "back";
-    if (evento) audio.playUi(evento, uiNow);
+    if (!event && choice === "back") event = "back";
+    if (event) audio.playUi(event, uiNow);
 }
 
 let lastUiState = match.state;
@@ -1000,7 +1000,7 @@ if (globalThis.__TEST_HOOKS__) {
 }
 
 /** Verdadero si algún dispositivo apretó Start (Escape en el teclado) en este frame. */
-const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ? d.back : d.start));
+const anyStartPressed = () => input.devices.some((d) => (d.kind === "keyboard" ? d.back : d.start));
 
 /**
  * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles, Ajustes y Menú), sin pasos de
@@ -1020,7 +1020,7 @@ function simulatePause() {
         } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
         return;
     }
-    if (startCualquiera() || input.menu.back) {
+    if (anyStartPressed() || input.menu.back) {
         match.resume();
         sonarTransicion();
         return;
@@ -1041,7 +1041,7 @@ function simulatePause() {
         match.quit();
         resetRound();
         menu.reset();
-        pantalla = "menu";
+        menuScreen = "menu";
     }
     sonarTransicion();
 }
@@ -1065,48 +1065,48 @@ function simulate(frameDt, inTitle, realFrameDt) {
     if (input.padButton) audio.unlock();
 
     if (inTitle) {
-        const dispositivos = input.devices.map((d) => d.id);
-        if (pantalla === "asignacion") {
-            asignacion.sync(dispositivos);
-            const antes = new Map(asignacion.view.devices.map((d) => [d.id, d]));
+        const deviceIds = input.devices.map((d) => d.id);
+        if (menuScreen === "asignacion") {
+            asignacion.sync(deviceIds);
+            const previousDevices = new Map(asignacion.view.devices.map((d) => [d.id, d]));
             const choice = asignacion.update(input.devices);
-            sonarAsignacion(antes, choice);
+            playAssignmentSound(previousDevices, choice);
             if (choice === "start") {
                 asignacion.save();
                 startMatch();
-            } else if (choice === "back") pantalla = "menu";
-        } else if (pantalla === "settings") {
-            if (updateSettingsScreen()) pantalla = "menu";
-        } else if (pantalla === "controles") {
+            } else if (choice === "back") menuScreen = "menu";
+        } else if (menuScreen === "settings") {
+            if (updateSettingsScreen()) menuScreen = "menu";
+        } else if (menuScreen === "controles") {
             const previousTab = ayuda.tab;
             if (ayuda.update(input.menu) === "back") {
-                pantalla = "menu";
+                menuScreen = "menu";
                 audio.playUi("back", uiNow);
             } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
         } else {
-            const fila = menu.cursor;
-            const valores = JSON.stringify(menu.choice);
+            const previousRow = menu.cursor;
+            const previousChoice = JSON.stringify(menu.choice);
             const choice = menu.update(input.menu);
-            if (menu.cursor !== fila) audio.playUi("focus", uiNow);
+            if (menu.cursor !== previousRow) audio.playUi("focus", uiNow);
             if (input.menu.x && menu.table.rows[menu.cursor].values.length) {
-                audio.playUi(JSON.stringify(menu.choice) === valores ? "denied" : "value", uiNow);
+                audio.playUi(JSON.stringify(menu.choice) === previousChoice ? "denied" : "value", uiNow);
             }
             if (choice) audio.playUi("confirm", uiNow);
             if (choice === "controls") {
                 ayuda.open();
-                pantalla = "controles";
+                menuScreen = "controles";
             } else if (choice === "settings") {
                 settingsScreen.open();
-                pantalla = "settings";
+                menuScreen = "settings";
             } else if (choice === "play") {
-                asignacion.open(dispositivos);
+                asignacion.open(deviceIds);
                 if (urlBots) startMatch();
-                else pantalla = "asignacion";
+                else menuScreen = "asignacion";
             }
         }
     }
     const cualquiera = {
-        start: startCualquiera(),
+        start: anyStartPressed(),
         action: input.devices.some((d) => (d.kind === "keyboard" ? d.start : d.a)),
     };
     if (match.state === "matchOver" && match.lockRemaining > 0 && (cualquiera.start || cualquiera.action)) {
@@ -1118,7 +1118,7 @@ function simulate(frameDt, inTitle, realFrameDt) {
     }
     if (!inTitle && match.state === "title") {
         menu.reset();
-        pantalla = "menu";
+        menuScreen = "menu";
     }
     sonarTransicion();
     if (match.state === "paused") {
@@ -1500,7 +1500,7 @@ function loop(nowMs) {
     debug.mark("render");
     if (match.state === "title") {
         screens.update({
-            screen: SCREEN_NAMES[pantalla],
+            screen: SCREEN_NAMES[menuScreen],
             device: uiDevice,
             menu: menu.view,
             choice: menu.choice,

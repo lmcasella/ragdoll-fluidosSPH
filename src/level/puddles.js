@@ -1,7 +1,7 @@
 import { FLUID, weaponById, particleFlags } from "../combat/weapons.js";
 import { PARTICLE } from "../fluids/particles.js";
 import { ORIGIN } from "../fluids/particleStore.js";
-import { fillParticleGrid, gridColumns } from "../core/particleGrid.js";
+import { ParticleColorCache, fillParticleGrid, gridColumns } from "../core/particleGrid.js";
 import { THERMAL } from "../fluids/thermal.js";
 
 /**
@@ -33,7 +33,7 @@ export class Puddles {
         this.spacing = config.spacingRadii * store.system.GetRadius();
         this.def = new Box2D.b2ParticleDef();
         this.position = new Box2D.b2Vec2(0, 0);
-        this.colors = new Map();
+        this.colors = new ParticleColorCache((kind) => particleOf(kind).color, config.colorAlpha);
         this.props = { kind: 0, origin: ORIGIN.MAP };
         this.pending = null;
     }
@@ -55,16 +55,6 @@ export class Puddles {
         this.fill(puddles);
     }
 
-    /** Color nativo del material `kind`, creado la primera vez que se pide. */
-    colorOf(kind) {
-        let color = this.colors.get(kind);
-        if (!color) {
-            color = new Box2D.b2ParticleColor(...particleOf(kind).color, this.config.colorAlpha);
-            this.colors.set(kind, color);
-        }
-        return color;
-    }
-
     /**
      * Rellena un charco con partículas.
      * @param {{material: string, x: number, bottom: number, width: number, height: number}} puddle `material` es una clave de `FLUID`; el resto, en m
@@ -74,7 +64,7 @@ export class Puddles {
         const kind = FLUID[material];
         this.props.kind = kind;
         this.def.set_flags(particleFlags(particleOf(kind)));
-        this.def.set_color(this.colorOf(kind));
+        this.def.set_color(this.colors.colorOf(kind));
         const rows = Math.max(1, Math.floor(height / this.spacing));
         return fillParticleGrid({
             store: this.store,
@@ -98,7 +88,6 @@ export class Puddles {
     dispose() {
         Box2D.destroy(this.def);
         Box2D.destroy(this.position);
-        for (const color of this.colors.values()) Box2D.destroy(color);
-        this.colors.clear();
+        this.colors.dispose();
     }
 }

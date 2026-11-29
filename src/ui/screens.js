@@ -12,6 +12,19 @@ import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hintsHtml, make, ht
 /** Cuántos de 3 puntos se llenan por dificultad del bot (`id` de los valores de la fila `difficulty`). */
 export const BOT_PIPS = { easy: 1, normal: 2, hard: 3 };
 
+/** Cantidad de puntos de dificultad que se dibujan (los llenos y los vacíos). */
+const PIPS_TOTAL = 3;
+
+/**
+ * HTML de los puntos de dificultad del bot `id` (de `BOT_PIPS`): lo usan el menú principal y el menú de debug.
+ * @param {string} id dificultad con puntos (no el muñeco)
+ * @returns {string}
+ */
+export function difficultyPipsHtml(id) {
+    const pips = Array.from({ length: PIPS_TOTAL }, (_unused, index) => icon("pip", index < BOT_PIPS[id] ? "on" : "empty"));
+    return `<span class="pips3">${pips.join("")}</span>`;
+}
+
 /** Ficha de dispositivo (px de referencia en la grilla): `x` de la columna J1, la bandeja y J2; `top` de la primera ficha y `step` entre fichas. */
 export const TOKEN = { x: [180, 670, 1160], top: 220, step: 106 };
 
@@ -48,10 +61,8 @@ const HINTS = {
     ],
 };
 
-const botValue = (id) =>
-    id === "dummy"
-        ? icon("dummy", "big")
-        : `<span class="pips3">${[1, 2, 3].map((n) => icon("pip", n <= BOT_PIPS[id] ? "on" : "empty")).join("")}</span>`;
+/** HTML del valor de la fila de bot del menú: el muñeco grande o los puntos de dificultad. */
+const botValue = (id) => (id === "dummy" ? icon("dummy", "big") : difficultyPipsHtml(id));
 
 const valueHtml = (row, id) => (row === "map" ? `<span class="thumb">${MAP_THUMBS[id]}</span>` : botValue(id));
 

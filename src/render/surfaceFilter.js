@@ -430,6 +430,7 @@ void main(void)
     vec2 world = vec2(screen.x - uOrigin.x, uOrigin.y - screen.y) / uPixelsPerMeter;
     if (uDetail < DETAIL_ON) {
         vec4 plain = flatSurface(id);
+        if (id == PLATE_ID) plain.rgb = mix(plain.rgb, vec3(0.0), crackLines(world, code.g) * CRACK_DARKEN);
         float plainAlpha = plain.a * encoded.a;
         finalColor = vec4(litColor(plain.rgb, FLAT_NORMAL, vec3(world, 0.0), screen, NO_SPECULAR) * plainAlpha, plainAlpha);
         return;
@@ -532,7 +533,8 @@ export function setSurfaceFilterLights(filter, lightSet) {
 
 /**
  * Enciende o apaga el detalle de los materiales sin recrear el filtro: apagado, cada material se dibuja de un solo tono
- * (su color base) con la luz, sin relieve, textura, desgaste, bisel ni borde comido.
+ * (su color base) con la luz, sin relieve, textura, desgaste, bisel ni borde comido. Las grietas de la chapa rompible se
+ * siguen dibujando: son el aviso de que se va a romper.
  * @param {PIXI.Filter} filter el de `createSurfaceFilter`
  * @param {boolean} detailed verdadero para el aspecto completo
  */

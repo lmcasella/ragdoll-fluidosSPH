@@ -60,6 +60,7 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `createSeededRandom` | Generador pseudoaleatorio con semilla: misma semilla, misma secuencia, en [0, 1). |
 | `hashToUnit` | Hash de un entero a [0, 1), para valores repetibles sin `Math.random`. |
+| `randomSeed` | Semilla aleatoria de 32 bits para cuando no se fija una. |
 
 ### math/marchingSquares.js
 
@@ -188,3 +189,4 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `gridColumns` | Columnas de una grilla de partículas de un ancho y una separación dados (al menos 1). |
 | `fillParticleGrid` | Crea partículas en una grilla fila por fila desde una base, con `ParticleStore.create` (lo usan los charcos del mapa y el banco de medición). |
+| `ParticleColorCache` | Colores nativos de partícula por material, creados una vez y liberados con `dispose`. |

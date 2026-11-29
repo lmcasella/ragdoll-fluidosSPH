@@ -1,10 +1,7 @@
 import { ROW_KIND } from "../core/optionRows.js";
 import { KEYBOARD_DEVICE } from "../input/Input.js";
-import { BOT_PIPS } from "./screens.js";
+import { BOT_PIPS, difficultyPipsHtml } from "./screens.js";
 import { mountIcons, icon, hintsHtml, make, html, text, flag } from "./uikit.js";
-
-/** Cantidad de puntos de dificultad que dibuja una opción con `pips` (los llenos y los vacíos). */
-const PIPS_TOTAL = 3;
 
 /** Pares glifo + ícono de la barra de ayuda del panel (`hintsHtml` de `uikit.js`): `pad` y `kb` son los glifos por dispositivo. */
 const HINTS = [
@@ -18,11 +15,7 @@ const PAD_DEVICE = "pad";
 
 /** HTML del valor de una opción de selector: sus puntos de dificultad (`BOT_PIPS`, como el menú), su ícono o su texto. */
 function optionHtml(option) {
-    const filledPips = BOT_PIPS[option.id];
-    if (filledPips) {
-        const pips = Array.from({ length: PIPS_TOTAL }, (_, index) => icon("pip", index < filledPips ? "on" : "empty"));
-        return `<span class="pips3">${pips.join("")}</span>`;
-    }
+    if (BOT_PIPS[option.id]) return difficultyPipsHtml(option.id);
     if (option.icon) return icon(option.icon);
     return option.label ?? option.id;
 }

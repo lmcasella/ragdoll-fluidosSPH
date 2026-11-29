@@ -33,3 +33,35 @@ export function fillParticleGrid({ store, def, position, props, spacing, region,
     }
     return created;
 }
+
+/**
+ * Colores nativos (`b2ParticleColor`) de partículas por material, creados la primera vez que se piden y reutilizados después.
+ * Memoria nativa: se liberan con `dispose`.
+ */
+export class ParticleColorCache {
+    /**
+     * @param {(kind: number) => number[]} rgbOf color RGB (0 a 255) del material `kind`
+     * @param {number} alpha opacidad (0 a 255) con que nacen las partículas
+     */
+    constructor(rgbOf, alpha) {
+        this.rgbOf = rgbOf;
+        this.alpha = alpha;
+        this.colors = new Map();
+    }
+
+    /** Color nativo del material `kind`. */
+    colorOf(kind) {
+        let color = this.colors.get(kind);
+        if (!color) {
+            color = new Box2D.b2ParticleColor(...this.rgbOf(kind), this.alpha);
+            this.colors.set(kind, color);
+        }
+        return color;
+    }
+
+    /** Libera los colores nativos. */
+    dispose() {
+        for (const color of this.colors.values()) Box2D.destroy(color);
+        this.colors.clear();
+    }
+}
