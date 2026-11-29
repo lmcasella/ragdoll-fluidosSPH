@@ -129,6 +129,7 @@ const BUSY_STATES = new Set([
     "airPunch",
     "airKick",
     "block",
+    "fallHigh",
     "landHurt",
     "getupFront",
     "getupBack",
@@ -280,6 +281,7 @@ export class ActiveRagdoll {
             this.rolling() ||
             this.attack !== null ||
             this.clipState === "block" ||
+            this.clipState === "fallHigh" ||
             (this.blockHeld && this.grounded && !this.isStunned())
         );
     }
