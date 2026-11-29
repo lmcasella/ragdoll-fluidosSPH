@@ -56,7 +56,7 @@ export class BackgroundView {
     }
 
     /**
-     * Muestra u oculta las cuatro capas de parallax (docs/design/18-interfaz.md §3.11); oculto queda solo el cielo y `update` no
+     * Muestra u oculta las cuatro capas de parallax (docs/design/18-interfaz.md §3.13); oculto queda solo el cielo y `update` no
      * las mueve ni dibuja tramos nuevos.
      * @param {boolean} enabled verdadero para ver las capas
      */

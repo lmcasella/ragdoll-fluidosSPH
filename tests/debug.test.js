@@ -555,4 +555,6 @@ test("los trucos arrancan apagados, alternan y el bot recorre sus dificultades s
     }
     cheats.step(botFirst, 1);
     assert.equal(cheats.botDifficulty(0), botFirst.options.at(-1).id, "se queda en la última opción");
+    cheats.step(botFirst, 1, true);
+    assert.equal(cheats.valueOf(botFirst), NO_BOT, "con A da la vuelta y vuelve a sin bot");
 });

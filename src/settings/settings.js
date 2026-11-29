@@ -2,7 +2,7 @@ import { ROW_KIND, stepOption } from "../core/optionRows.js";
 import { clamp } from "../core/math/scalar.js";
 
 /**
- * Ajustes del jugador (docs/design/18-interfaz.md §3.11) como datos y un estado. `storageKey` es la clave de
+ * Ajustes del jugador (docs/design/18-interfaz.md §3.13) como datos y un estado. `storageKey` es la clave de
  * `localStorage` donde se recuerda la elección; se le sube la versión cuando cambia un valor por defecto que tiene que
  * llegarle a todos.
  */

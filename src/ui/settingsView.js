@@ -15,7 +15,7 @@ const hintPairs = (otherTabIcon) => [
 const TAB_GLYPHS = { pad: ["LB", "RB"], kb: ["Q", "E"] };
 
 /**
- * Pantalla de Ajustes en HTML y CSS (docs/design/18-interfaz.md §3.11, estilos en `src/ui/screens.css`). Módulo de vista (Vista
+ * Pantalla de Ajustes en HTML y CSS (docs/design/18-interfaz.md §3.13, estilos en `src/ui/screens.css`). Módulo de vista (Vista
  * de PIXI, en HTML): arma una sola vez las pestañas y las filas de `SETTINGS_TABS` y en cada frame solo escribe lo que cambió,
  * con los datos planos de `SettingsScreen.view`. No decide nada ni lee dispositivos.
  */

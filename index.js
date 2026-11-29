@@ -360,8 +360,8 @@ function removeBots() {
 /** Semilla de los bots: `?seed=N` en la URL la fija para reproducir una partida; si no, es aleatoria. El modo de medición usa `BENCH.seed`. */
 const botSeed = benchMode ? BENCH.seed : Number.parseInt(new URLSearchParams(globalThis.location?.search ?? "").get("seed") ?? "", 10);
 
-/** Lugares de bot que eligió el menú: `ks` son los jugadores y `difficulty` el preset de todos ellos. */
-let menuBotSeats = { ks: [], difficulty: null };
+/** Lugares de bot que eligió el menú: `playerIndices` son los jugadores y `difficulty` el preset de todos ellos. */
+let menuBotSeats = { playerIndices: [], difficulty: null };
 
 /** Dificultad de truco de cada jugador (`cheats.botDifficulty`) que ya está aplicada a `bots`. */
 let appliedCheatBots = players.map(() => null);
@@ -374,7 +374,7 @@ function seatBot(k, difficulty) {
 
 /** Deja en el lugar `k` el bot del truco o, si no hay, el del menú; sin ninguno, el jugador vuelve a su dispositivo. */
 function seatPlayerBot(k) {
-    const difficulty = cheats.botDifficulty(k) ?? (menuBotSeats.ks.includes(k) ? menuBotSeats.difficulty : null);
+    const difficulty = cheats.botDifficulty(k) ?? (menuBotSeats.playerIndices.includes(k) ? menuBotSeats.difficulty : null);
     if (difficulty === null) {
         bots.delete(k);
         input.setVirtualPad(k, null);
@@ -383,10 +383,10 @@ function seatPlayerBot(k) {
     seatBot(k, difficulty);
 }
 
-/** Deja un bot en cada jugador de `ks`, con el preset de su dificultad, y encima los bots de los trucos. */
-function seatBots(ks, difficulty) {
+/** Deja un bot en cada jugador de `playerIndices`, con el preset de su dificultad, y encima los bots de los trucos. */
+function seatBots(playerIndices, difficulty) {
     removeBots();
-    menuBotSeats = { ks, difficulty };
+    menuBotSeats = { playerIndices, difficulty };
     players.forEach((_, k) => seatPlayerBot(k));
     appliedCheatBots = players.map((_, k) => cheats.botDifficulty(k));
 }
@@ -576,7 +576,7 @@ audio.load();
 window.addEventListener("keydown", () => audio.unlock());
 window.addEventListener("pointerdown", () => audio.unlock());
 
-/** Aplica los efectos gráficos de Ajustes (docs/design/18-interfaz.md §3.11) a las vistas, sin recargar. */
+/** Aplica los efectos gráficos de Ajustes (docs/design/18-interfaz.md §3.13) a las vistas, sin recargar. */
 function applyGraphicsSettings() {
     setFilterResolution(FILTER_RESOLUTIONS[settings.get("resolution")]);
     levelView.setMaterialDetail(settings.get("materials"));
@@ -1000,8 +1000,9 @@ if (globalThis.__TEST_HOOKS__) {
 const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ? d.back : d.start));
 
 /**
- * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles y Menú), sin pasos de física,
- * reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles, B vuelve a la pausa.
+ * Un frame con la partida en pausa: solo corre el menú de pausa (Continuar, Controles, Ajustes y Menú), sin pasos de
+ * física, reloj de ronda ni input de los jugadores. Start, Escape o B continúan; en Controles o en Ajustes, B o Escape
+ * vuelven a la pausa.
  */
 function simulatePause() {
     if (pausaPantalla === "settings") {

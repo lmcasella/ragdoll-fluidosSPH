@@ -4,7 +4,7 @@ import { QUARTER_TURN, TAU, clamp, clampUnit } from "../core/math/scalar.js";
 import { WEAPON_GLYPHS, WEAPON_GLYPH_SIDE } from "../ui/weaponGlyphs.js";
 
 /**
- * Medidas de la rueda en px de referencia de la interfaz (1920 × 1080, `docs/design/18-interfaz.md` §3.12): lado de la
+ * Medidas de la rueda en px de referencia de la interfaz (1920 × 1080, `docs/design/18-interfaz.md` §3.11): lado de la
  * caja y margen con el borde de la pantalla, radios del fondo, del anillo de sectores, del sector apuntado y de los íconos
  * (el ícono del sector apuntado se corre `selectedIconShift` hacia afuera), separación angular por lado en grados, grosor de
  * las franjas y de los bordes, radio del anillo punteado de cancelar y su medio lado de la ✕.
@@ -96,7 +96,7 @@ export function wheelCenter(screen) {
 }
 
 /**
- * Rueda de armas de cada jugador (`docs/design/18-interfaz.md` §3.12, `docs/design/10-controles.md`): un nodo por
+ * Rueda de armas de cada jugador (`docs/design/18-interfaz.md` §3.11, `docs/design/10-controles.md`): un nodo por
  * jugador con un `PIXI.Graphics` que se limpia y se redibuja mientras está abierta, un glifo de arma por material
  * (creado la primera vez que aparece y teñido con `tint`) y la insignia J1/J2 (Object Pool). Se dibuja en px de
  * referencia con el centro en el origen y el nodo se escala a la unidad `--u` de la interfaz: tiene tamaño fijo en pantalla,

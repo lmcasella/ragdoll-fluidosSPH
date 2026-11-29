@@ -3,7 +3,7 @@ import { ROW_KIND } from "../core/optionRows.js";
 import { SETTINGS_TABS } from "../settings/settings.js";
 
 /**
- * Estado de la pantalla de Ajustes (docs/design/18-interfaz.md §3.11): la pestaña elegida y la fila enfocada de cada
+ * Estado de la pantalla de Ajustes (docs/design/18-interfaz.md §3.13): la pestaña elegida y la fila enfocada de cada
  * pestaña. Consume las intenciones de `Input.menu` (`x`, `y`, `confirm`, `back`, `tab`) y nunca lee dispositivos; los
  * valores los cambia `Settings`.
  */

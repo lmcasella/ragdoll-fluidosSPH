@@ -1,5 +1,4 @@
 import { DIFFICULTY } from "../ai/bot.js";
-import { MENU } from "../ui/menu.js";
 import { ROW_KIND, stepOption } from "../core/optionRows.js";
 
 /** Id de la opción "sin bot" de la fila de bot: el jugador sigue con su dispositivo. */
@@ -8,16 +7,14 @@ export const NO_BOT = "none";
 /** Título de la sección de trucos del menú de debug. */
 const CHEATS_SECTION = "Trucos";
 
-const DIFFICULTY_LABELS = Object.fromEntries(MENU.rows.find((row) => row.id === "difficulty").values.map((value) => [value.id, value.label]));
-
 /**
- * Opciones de la fila de bot, en el orden del selector: "sin bot" y una por dificultad de `DIFFICULTY` (`src/ai/bot.js`),
- * con el nombre que les da el menú principal. `icon` (el maniquí en el muñeco, que no se mueve) o `muted` dicen cómo se
- * dibuja la opción en el panel; los puntos de dificultad los calcula el panel.
+ * Opciones de la fila de bot, en el orden del selector: "sin bot" y una por dificultad de `DIFFICULTY` (`src/ai/bot.js`).
+ * El panel dibuja cada dificultad con sus puntos (`BOT_PIPS`, como el menú principal) o, el muñeco que no se mueve, con
+ * su `icon`; `muted` y `label` son los de "sin bot".
  */
 const BOT_OPTIONS = [
     { id: NO_BOT, label: "—", muted: true },
-    ...Object.entries(DIFFICULTY).map(([id, preset]) => ({ id, label: DIFFICULTY_LABELS[id], icon: preset.idle ? "dummy" : undefined })),
+    ...Object.entries(DIFFICULTY).map(([id, preset]) => ({ id, icon: preset.idle ? "dummy" : undefined })),
 ];
 
 /**
@@ -56,11 +53,14 @@ export class Cheats {
         return this.values.get(cheatKey(row.effect, row.player));
     }
 
-    /** Cambia el valor de una fila de `CHEAT_ROWS` un lugar hacia `direction` (+1 o -1): el interruptor alterna y el selector se queda en sus extremos. */
-    step(row, direction) {
+    /**
+     * Cambia el valor de una fila de `CHEAT_ROWS` un lugar hacia `direction` (+1 o -1): el interruptor alterna y el selector
+     * se queda en sus extremos, salvo con `wrap` (el botón A), que da la vuelta.
+     */
+    step(row, direction, wrap = false) {
         const key = cheatKey(row.effect, row.player);
         const current = this.values.get(key);
-        this.values.set(key, row.kind === ROW_KIND.SWITCH ? !current : stepOption(row.options, current, direction, false));
+        this.values.set(key, row.kind === ROW_KIND.SWITCH ? !current : stepOption(row.options, current, direction, wrap));
     }
 
     /** Verdadero si el jugador `player` (índice) no recibe daño ni muere por ninguna causa. */

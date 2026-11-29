@@ -5,7 +5,7 @@ import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hintsHtml, make, ht
 
 /**
  * Menú principal, pantalla de controles y asignación de controles en HTML y CSS (#216, docs/design/18-interfaz.md
- * §3.1 a §3.3 y §3.11, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
+ * §3.1 a §3.3 y §3.13, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
  * `HelpScreen.view`, `ControlsScreen.view`) y nunca decide ni lee dispositivos. Medidas en px de referencia sobre 1920 × 1080.
  */
 

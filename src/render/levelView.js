@@ -146,7 +146,7 @@ export class LevelView {
     }
 
     /**
-     * Enciende o apaga el detalle de los materiales de los sólidos fijos y las rompibles, sin redibujar nada (docs/design/18-interfaz.md §3.11).
+     * Enciende o apaga el detalle de los materiales de los sólidos fijos y las rompibles, sin redibujar nada (docs/design/18-interfaz.md §3.13).
      * @param {boolean} detailed verdadero para el aspecto completo; falso, un solo tono por material
      */
     setMaterialDetail(detailed) {

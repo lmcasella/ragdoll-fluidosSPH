@@ -133,7 +133,7 @@ export class Debug {
     /**
      * Aplica las intenciones de `Input.menu` con el menú abierto: `y` mueve la fila (cíclico), `x` cambia su valor (los
      * interruptores alternan y los selectores recorren sus opciones en esa dirección), `confirm` lo cambia hacia adelante
-     * y `back` cierra.
+     * dando la vuelta en los selectores y `back` cierra.
      */
     update({ x = 0, y = 0, confirm = false, back = false }) {
         if (!this.open) return;
@@ -143,7 +143,7 @@ export class Debug {
         const step = x || (confirm ? 1 : 0);
         if (!step) return;
         const row = this.rows[this.cursor];
-        if (this.isCheatRow(row)) this.cheats.step(row, step);
+        if (this.isCheatRow(row)) this.cheats.step(row, step, !x && confirm);
         else this.stepViewRow(row, step);
     }
 

@@ -33,7 +33,7 @@ function optionHtml(option) {
         return `<span class="pips3">${pips.join("")}</span>`;
     }
     if (option.icon) return icon(option.icon);
-    return option.label;
+    return option.label ?? option.id;
 }
 
 /**
