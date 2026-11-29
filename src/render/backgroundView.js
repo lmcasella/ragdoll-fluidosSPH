@@ -33,6 +33,7 @@ export class BackgroundView {
         });
         parent.addChild(this.container);
         this.segmentBuilds = 0;
+        this.parallax = true;
         this.lightFilters = LIGHTING.backgroundLayers.map((look, nearness) => {
             const filter = createLightFilter(look);
             this.layers[this.layers.length - 1 - nearness].container.filters = [filter];
@@ -47,10 +48,21 @@ export class BackgroundView {
      * @param {{originX: number, originY: number, pixelsPerMeter: number}} camera origen del mundo en px de pantalla y px por metro
      */
     setLights(lightSet, camera) {
+        if (!this.parallax) return;
         for (const filter of this.lightFilters) {
             updateLightFilter(filter, camera);
             setLightFilterLights(filter, lightSet);
         }
+    }
+
+    /**
+     * Muestra u oculta las cuatro capas de parallax (docs/design/18-interfaz.md §3.13); oculto queda solo el cielo y `update` no
+     * las mueve ni dibuja tramos nuevos.
+     * @param {boolean} enabled verdadero para ver las capas
+     */
+    setParallax(enabled) {
+        this.parallax = enabled;
+        for (const layer of this.layers) layer.container.visible = enabled;
     }
 
     /**
@@ -67,6 +79,7 @@ export class BackgroundView {
         const [red, green, blue] = this.skyChannels;
         this.sky.tint = tintOf(Math.round(red), Math.round(green), Math.round(blue));
         this.sky.scale.set(viewWidth, viewHeight);
+        if (!this.parallax) return;
         for (const layer of this.layers) {
             layerPlacement(
                 { depth: layer.definition.depth, x, y, zoom, viewWidth, viewHeight, pixelsPerMeter: this.pixelsPerMeter },

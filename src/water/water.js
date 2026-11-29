@@ -145,18 +145,31 @@ export class ShallowWater {
         this.wAcid = MATERIALS.acid.species.H2SO4;
         this.sigmaWater = MATERIALS.water.sigmaE;
         this.sigmaAcid = MATERIALS.acid.sigmaE;
-        for (let i = 0; i < N; i++) {
+        this.bedLevel = this.bedOf(level);
+        this.bed0 = this.bedLevel;
+        this.start = null;
+        this.reset();
+    }
+
+    /** Lecho (m) de cada columna para `level`: la cara superior más alta de sus sólidos `floor` que cubren la columna. */
+    bedOf(level) {
+        const bed = new Float64Array(this.N);
+        for (let i = 0; i < this.N; i++) {
             const xc = this.center(i);
             let top = 0;
             for (const s of level.solids) {
                 if (s.kind === "floor" && Math.abs(xc - s.x) <= s.w / 2) top = Math.max(top, s.y + s.h / 2);
             }
-            this.b[i] = top;
+            bed[i] = top;
         }
-        this.bedLevel = Float64Array.from(this.b);
-        this.bed0 = this.bedLevel;
-        this.start = null;
-        this.reset();
+        return bed;
+    }
+
+    /** Pasa a los datos de `level` (mismos límites que los del constructor): su lecho y su pileta, si tiene. Reinicia el campo. */
+    setLevel(level) {
+        this.level = level;
+        this.bedLevel = this.bedOf(level);
+        this.setStart(null);
     }
 
     /** Coordenada x del centro de la celda `i` (m). */
@@ -165,8 +178,7 @@ export class ShallowWater {
     }
 
     /**
-     * Cambia con qué arranca la ronda: 
-ull (el lecho del nivel y la pileta) o { surface } (lecho plano en y = 0 y agua hasta
+     * Cambia con qué arranca la ronda: `null` (el lecho del nivel y la pileta) o { surface } (lecho plano en y = 0 y agua hasta
      * surface m en todo el ancho, el mapa del ascenso). Reinicia el campo.
      */
     setStart(start) {

@@ -60,6 +60,7 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `createSeededRandom` | Generador pseudoaleatorio con semilla: misma semilla, misma secuencia, en [0, 1). |
 | `hashToUnit` | Hash de un entero a [0, 1), para valores repetibles sin `Math.random`. |
+| `randomSeed` | Semilla aleatoria de 32 bits para cuando no se fija una. |
 
 ### math/marchingSquares.js
 
@@ -137,6 +138,13 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 | `COLOR_BYTES` | Bytes de un color RGBA en el buffer de color del motor. |
 | `tintOf` | Tinte de PIXI (`0xRRGGBB`) a partir de tres canales de 0 a 255. |
 
+### interfaceScale.js
+
+| Nombre | Qué hace |
+|---|---|
+| `INTERFACE_REFERENCE` | Resolución de referencia de las medidas de la interfaz (1920 × 1080 px). |
+| `interfaceUnit` | Px de pantalla por px de referencia: la unidad `--u` de la interfaz. |
+
 ### heap.js
 
 | Nombre | Qué hace |
@@ -164,6 +172,21 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `DEBUG` | Valores del monitor de física: promedio, topes de flechas y columnas, nombres de materiales. |
 | `FLUID_MODES` | Modos de dibujo de los fluidos del menú de debug. |
-| `DEBUG_ROWS` | Filas del menú de debug (estadísticas, fluidos y las capas de vectores y de terreno). |
+| `DEBUG_ROWS` | Filas de la sección de vista del menú de debug (estadísticas, fluidos y las capas de vectores y de terreno). |
 | `relativeError` | Error relativo entre un valor medido y uno de referencia. |
-| `Debug` | Estado y textos del menú y de las estadísticas del monitor de física. |
+| `Debug` | Estado del menú, datos del panel y estadísticas del monitor de física; `rows` son las filas del menú en orden (los trucos inyectados y la vista). |
+
+### optionRows.js
+
+| Nombre | Qué hace |
+|---|---|
+| `ROW_KIND` | Tipos de fila de un menú como datos: interruptor, selector o deslizador (lo usan el menú de debug, `src/cheats/cheats.js` y `src/settings/settings.js`). |
+| `stepOption` | Id de la opción que sigue a otra en un selector, con o sin vuelta en los extremos. |
+
+### particleGrid.js
+
+| Nombre | Qué hace |
+|---|---|
+| `gridColumns` | Columnas de una grilla de partículas de un ancho y una separación dados (al menos 1). |
+| `fillParticleGrid` | Crea partículas en una grilla fila por fila desde una base, con `ParticleStore.create` (lo usan los charcos del mapa y el banco de medición). |
+| `ParticleColorCache` | Colores nativos de partícula por material, creados una vez y liberados con `dispose`. |

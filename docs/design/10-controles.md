@@ -92,7 +92,7 @@ La pausa es un menú que abre cualquier jugador con Start (cualquier gamepad rea
 
 **Un solo botón (#258):** L3 + R3 apretados a la vez (clic de los dos sticks; botones que el juego no usa y difíciles de apretar sin querer) o F3 abren y cierran el **menú de debug**. Select no se usa para no confundirlo con los menús, y LB no porque abre la rueda. En la pantalla de título el botón no hace nada.
 
-- **Filas:** Estadísticas (sí/no), Fluidos (metaball/puntos/ambos) y las capas Velocidades, Fuerzas, Columnas y Bots (sí/no cada una). Al empezar está todo apagado y los fluidos en metaball.
+- **Filas:** dos secciones. **Trucos**, siempre disponibles en cualquier modo y mapa y sin parámetro de URL: Modo dios de J1 y de J2 (no reciben daño ni mueren por ninguna causa), Líquido infinito (tanques sin vaciarse) y Bot de J1 y de J2 (—, Fácil, Normal, Difícil o Muñeco; toma el control de ese lugar aunque tenga dispositivo). **Vista**: Estadísticas (sí/no), Fluidos (metaball/puntos/ambos) y las capas Velocidades, Fuerzas, Columnas, Bots y Terreno (sí/no cada una). Al empezar está todo apagado, sin bots de truco y los fluidos en metaball (diseño en [18-interfaz.md](18-interfaz.md) §3.12).
 - **Navegación:** con los controles del menú (`MENU_CONTROLS`): arriba/abajo elige la fila, izquierda/derecha o confirmar cambia el valor, y atrás o el mismo botón cierran.
 - **Pausa:** con el menú abierto la simulación no avanza ni lee el input de los jugadores, pero se sigue dibujando. Al cerrar, las opciones quedan activas. Las estadísticas se ven solo con el menú abierto.
 - **Puntos:** cada partícula es un círculo de su radio físico, del color de su material y sin el filtro de umbral. Las capas de vectores van con trazo de 1 px y alfa 0,5.

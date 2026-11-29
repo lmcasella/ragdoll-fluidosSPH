@@ -1,6 +1,6 @@
 import { MATERIALS } from "../fluids/materials.js";
 import { lerp } from "../core/math/scalar.js";
-import { updateLiquidFilter } from "./liquidFilter.js";
+import { setLiquidFilterRefraction, updateLiquidFilter } from "./liquidFilter.js";
 import { HEIGHT_CHANNELS, createWaterFilter, createWaterHeights, encodeSurfaceHeight, encodeWater, setWaterFilterLights } from "./waterFilter.js";
 
 /** Código de color de un tramo de agua sin ácido (`encodeWater(0)`): negro, con la cobertura en el alfa. */
@@ -202,6 +202,14 @@ export class WaterView {
      */
     setFrame(frame) {
         updateLiquidFilter(this.filter, frame);
+    }
+
+    /**
+     * Cambia cuánto se deforma el fondo visto a través del agua, sin recrear el filtro.
+     * @param {number} refraction desplazamiento máximo, en m (0 la apaga)
+     */
+    setRefraction(refraction) {
+        setLiquidFilterRefraction(this.filter, refraction);
     }
 
     /**

@@ -1,8 +1,9 @@
 /**
  * Ganancias y variación del sonido. `music` y `sfx` son la ganancia de cada bus (0 a 1), `fade` el fundido entre
- * pistas de música en s y `rate` la variación aleatoria máxima de `playbackRate` (fracción, ±).
+ * pistas de música en s, `rate` la variación aleatoria máxima de `playbackRate` (fracción, ±) y `curve` el exponente con que
+ * el volumen elegido en Ajustes (fracción de 0 a 1) baja la ganancia: con 2 los pasos bajos se notan más que con una recta.
  */
-export const AUDIO = { music: 0.35, sfx: 0.8, fade: 1, rate: 0.05 };
+export const AUDIO = { music: 0.35, sfx: 0.8, fade: 1, rate: 0.05, curve: 2 };
 
 /**
  * Efectos por evento. `files` son las variantes (nombres de `audio/sfx/*.ogg` sin extensión): se elige una al azar sin
@@ -97,6 +98,17 @@ export class GameAudio {
         gain.gain.value = value;
         gain.connect(this.context.destination);
         return gain;
+    }
+
+    /**
+     * Pone el volumen de cada bus como fracción de la mezcla de `AUDIO` (1 es la mezcla completa), con la curva `AUDIO.curve`.
+     * Sin `AudioContext` no hace nada.
+     * @param {{ music: number, sfx: number }} fractions volumen de la música y de los efectos, de 0 a 1
+     */
+    setVolumes({ music, sfx }) {
+        if (!this.context) return;
+        this.musicGain.gain.value = AUDIO.music * music ** AUDIO.curve;
+        this.sfxGain.gain.value = AUDIO.sfx * sfx ** AUDIO.curve;
     }
 
     get running() {

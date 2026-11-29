@@ -108,6 +108,16 @@ export class FluidLayers {
     }
 
     /**
+     * Llama a `callback(filter, kind)` por cada capa que tiene filtro: sirve para cambiar un uniform en las capas ya creadas.
+     * @param {(filter: PIXI.Filter, kind: number) => void} callback
+     */
+    forEachFilter(callback) {
+        for (const [kind, layer] of this.layers) {
+            if (layer.filter !== null) callback(layer.filter, kind);
+        }
+    }
+
+    /**
      * Escribe en `boundsArea` del `ParticleContainer` el rectángulo (px, en coordenadas de la capa) que cubre todas sus partículas
      * con su textura escalada y girada.
      * @param {{particles: PIXI.ParticleContainer, bounds: PIXI.Rectangle}} layer capa con partículas en este frame

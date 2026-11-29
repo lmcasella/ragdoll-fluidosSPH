@@ -1,6 +1,8 @@
 import { FLUID, weaponById, particleFlags } from "../combat/weapons.js";
 import { BENCH } from "./benchScript.js";
+import { ParticleColorCache, fillParticleGrid } from "../core/particleGrid.js";
 
+/** Opacidad (0 a 255) con que nacen las partículas de medición. */
 const COLOR_ALPHA = 255;
 
 /**
@@ -16,16 +18,7 @@ export class BenchParticles {
         this.spacing = BENCH.particleSpacingRadii * store.system.GetRadius();
         this.def = new Box2D.b2ParticleDef();
         this.position = new Box2D.b2Vec2(0, 0);
-        this.colors = new Map();
-    }
-
-    colorOf(kind) {
-        let color = this.colors.get(kind);
-        if (!color) {
-            color = new Box2D.b2ParticleColor(...weaponById(kind).color, COLOR_ALPHA);
-            this.colors.set(kind, color);
-        }
-        return color;
+        this.colors = new ParticleColorCache((kind) => weaponById(kind).color, COLOR_ALPHA);
     }
 
     /**
@@ -40,25 +33,22 @@ export class BenchParticles {
         const kind = FLUID[material];
         const weapon = weaponById(kind);
         this.def.set_flags(particleFlags(weapon));
-        this.def.set_color(this.colorOf(kind));
-        const columns = Math.max(1, Math.floor(region.width / this.spacing));
-        const left = region.centerX - ((columns - 1) * this.spacing) / 2;
-        let created = 0;
-        for (let n = 0; n < count; n++) {
-            this.position.set_x(left + (n % columns) * this.spacing);
-            this.position.set_y(region.bottomY + Math.floor(n / columns) * this.spacing);
-            this.def.set_position(this.position);
-            if (this.store.create(this.def, { kind }) < 0) break;
-            created++;
-        }
-        return created;
+        this.def.set_color(this.colors.colorOf(kind));
+        return fillParticleGrid({
+            store: this.store,
+            def: this.def,
+            position: this.position,
+            props: { kind },
+            spacing: this.spacing,
+            region,
+            count,
+        });
     }
 
     /** Libera lo nativo. */
     dispose() {
         Box2D.destroy(this.def);
         Box2D.destroy(this.position);
-        for (const color of this.colors.values()) Box2D.destroy(color);
-        this.colors.clear();
+        this.colors.dispose();
     }
 }

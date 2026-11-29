@@ -106,7 +106,7 @@ test("la ronda nueva de Infinito deja cajas nuevas, sin pedazos, sin cuerpos de 
     crates.enqueueDamage(pickups.points[0].crate, CRATE.strength);
     game.frames(2);
     assert.equal(crates.pieces.length, CRATE.pieceLayout.length);
-    game.state.arrancarPartida();
+    game.state.startMatch();
     match.state = "playing";
     game.frames(2);
     const bodiesAtStart = bodyCount(game);
@@ -115,7 +115,7 @@ test("la ronda nueva de Infinito deja cajas nuevas, sin pedazos, sin cuerpos de 
     assert.ok(game.state.pickups.points.every((point) => point.crate !== null && point.active === false));
     const heapBefore = heapTop();
     for (let cycle = 0; cycle < ROUND_CYCLES; cycle++) {
-        game.state.arrancarPartida();
+        game.state.startMatch();
         match.state = "playing";
         game.frames(2);
     }

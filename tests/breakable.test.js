@@ -265,14 +265,14 @@ test("ida y vuelta Clásico, Infinito, Clásico y fin de partida dejan todas las
     assert.equal(breakable.entries.size, 2);
 
     menu.values.map = "infinite";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     match.state = "playing";
     game.frames(120);
     assert.ok(game.state.climb);
     for (const entry of breakable.entries.values()) assert.ok(entry.solid.kind === "platform");
 
     menu.values.map = "classic";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     match.state = "playing";
     game.frames(30);
     assert.equal(game.state.climb, null);

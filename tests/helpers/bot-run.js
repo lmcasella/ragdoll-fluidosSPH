@@ -36,7 +36,7 @@ export async function runBots({ seed, difficulty = "normal", seconds = 120, bots
     const state = game.state;
     if (difficulty !== "normal") {
         state.menu.values.difficulty = difficulty;
-        state.arrancarPartida();
+        state.startMatch();
         state.match.state = "playing";
     }
     const { players, bots, match, melee, damage } = state;

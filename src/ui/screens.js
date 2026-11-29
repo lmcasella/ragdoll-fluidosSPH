@@ -1,14 +1,29 @@
 import { HELP } from "./menu.js";
-import { ICONS, WEAPON_ICONS, icon, padGlyph, keyGlyph, hint, make, html, flag, restart, custom } from "./uikit.js";
+import { SettingsView } from "./settingsView.js";
+import { KEYBOARD_DEVICE } from "../input/Input.js";
+import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hintsHtml, make, html, flag, restart, custom } from "./uikit.js";
 
 /**
  * Menú principal, pantalla de controles y asignación de controles en HTML y CSS (#216, docs/design/18-interfaz.md
- * §3.1 a §3.3, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
+ * §3.1 a §3.3 y §3.13, estilos en `src/ui/screens.css`). Módulo de vista: solo refleja el estado que le pasa `index.js` (`Menu.view`,
  * `HelpScreen.view`, `ControlsScreen.view`) y nunca decide ni lee dispositivos. Medidas en px de referencia sobre 1920 × 1080.
  */
 
 /** Cuántos de 3 puntos se llenan por dificultad del bot (`id` de los valores de la fila `difficulty`). */
 export const BOT_PIPS = { easy: 1, normal: 2, hard: 3 };
+
+/** Cantidad de puntos de dificultad que se dibujan (los llenos y los vacíos). */
+const PIPS_TOTAL = 3;
+
+/**
+ * HTML de los puntos de dificultad del bot `id` (de `BOT_PIPS`): lo usan el menú principal y el menú de debug.
+ * @param {string} id dificultad con puntos (no el muñeco)
+ * @returns {string}
+ */
+export function difficultyPipsHtml(id) {
+    const pips = Array.from({ length: PIPS_TOTAL }, (_unused, index) => icon("pip", index < BOT_PIPS[id] ? "on" : "empty"));
+    return `<span class="pips3">${pips.join("")}</span>`;
+}
 
 /** Ficha de dispositivo (px de referencia en la grilla): `x` de la columna J1, la bandeja y J2; `top` de la primera ficha y `step` entre fichas. */
 export const TOKEN = { x: [180, 670, 1160], top: 220, step: 106 };
@@ -18,6 +33,8 @@ const MAP_THUMBS = {
         '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect y="50" width="52" height="40" fill="#4a5068"/><rect x="108" y="50" width="52" height="40" fill="#4a5068"/><rect x="52" y="62" width="56" height="28" fill="#2f6fe0"/><rect x="52" y="60" width="56" height="3" fill="#9ad6ff"/></svg>',
     infinite:
         '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect x="12" y="62" width="50" height="6" fill="#4a5068"/><rect x="74" y="46" width="50" height="6" fill="#4a5068"/><rect x="24" y="30" width="50" height="6" fill="#4a5068"/><rect x="86" y="14" width="50" height="6" fill="#4a5068"/><rect y="78" width="160" height="12" fill="#2f6fe0"/><rect y="77" width="160" height="2" fill="#9ad6ff"/><path d="M144 34l8 10h-5v16h-6V44h-5z" fill="#40dcff"/></svg>',
+    sandbox:
+        '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect x="0" y="66" width="62" height="24" fill="#4a5068"/><rect x="62" y="74" width="40" height="16" fill="#2f6fe0"/><rect x="62" y="73" width="40" height="2" fill="#9ad6ff"/><rect x="102" y="58" width="58" height="32" fill="#7a6a5a"/><path d="M14 66l26-18h6v4L20 66z" fill="#4a5068"/><rect x="70" y="40" width="34" height="5" fill="#4a5068" stroke="#b4b8c8" stroke-dasharray="3 2" stroke-width="1"/><rect x="118" y="26" width="30" height="6" fill="#8fd0ff" opacity=".55"/><rect x="18" y="22" width="26" height="6" fill="#4a5068"/><rect x="24" y="12" width="10" height="10" fill="#8a6a3a"/><ellipse cx="22" cy="65" rx="10" ry="3" fill="#ff5014"/><ellipse cx="44" cy="65" rx="9" ry="3" fill="#ffc832"/><ellipse cx="122" cy="57" rx="11" ry="3" fill="#32ff32"/><ellipse cx="144" cy="57" rx="8" ry="2.5" fill="#9a9aa0"/></svg>',
 };
 
 /** Pares glifo + ícono de la barra de ayuda de cada pantalla: `pad` y `kb` son los glifos por dispositivo (`kb: null` si no aplica). */
@@ -44,19 +61,8 @@ const HINTS = {
     ],
 };
 
-const hintsHtml = (pairs, device) =>
-    pairs
-        .map((pair) => {
-            const names = device === "keyboard" ? pair.kb : pair.pad;
-            if (!names) return "";
-            return hint(names.map((n) => (device === "keyboard" ? keyGlyph(n) : padGlyph(n))), pair.icon);
-        })
-        .join("");
-
-const botValue = (id) =>
-    id === "dummy"
-        ? icon("dummy", "big")
-        : `<span class="pips3">${[1, 2, 3].map((n) => icon("pip", n <= BOT_PIPS[id] ? "on" : "empty")).join("")}</span>`;
+/** HTML del valor de la fila de bot del menú: el muñeco grande o los puntos de dificultad. */
+const botValue = (id) => (id === "dummy" ? icon("dummy", "big") : difficultyPipsHtml(id));
 
 const valueHtml = (row, id) => (row === "map" ? `<span class="thumb">${MAP_THUMBS[id]}</span>` : botValue(id));
 
@@ -108,11 +114,12 @@ export class Screens {
         this.doc = doc;
         this.root = make(doc, "div", "ui screens off", container);
         this.stage = make(doc, "div", "stage", this.root);
-        make(doc, "div", "", this.stage).innerHTML = ICONS;
+        mountIcons(doc, container);
         this.menu = this.buildMenu();
         this.help = this.buildHelp();
         this.assign = this.buildAssign();
         this.pause = this.buildPause();
+        this.settings = new SettingsView(doc, this.stage);
     }
 
     buildPause() {
@@ -130,6 +137,7 @@ export class Screens {
         };
         add("resume", "m-pause", ["play"], "Continuar");
         add("controls", "m-pause", ["pad", "kb"], "Controles");
+        add("settings", "m-pause", ["gear"], "Ajustes");
         add("quit", "m-pause", ["home"], "Menú");
         const hints = make(doc, "div", "hintbar", el);
         return { el, rows, hints };
@@ -155,6 +163,9 @@ export class Screens {
         const link = make(doc, "div", "mrow m-controls link", col);
         make(doc, "span", "ricon", link).innerHTML = icon("pad") + icon("kb");
         rows.controls = { el: link };
+        const settingsLink = make(doc, "div", "mrow m-controls link", col);
+        make(doc, "span", "ricon", settingsLink).innerHTML = icon("gear");
+        rows.settings = { el: settingsLink };
         const play = make(doc, "div", "mrow m-play play", col);
         make(doc, "span", "ricon", play).innerHTML = icon("play");
         rows.play = { el: play };
@@ -216,21 +227,23 @@ export class Screens {
 
     /**
      * Actualiza la capa con el estado de este frame:
-     * - `screen`: "menu", "help", "assign", "pause" o `null` (en la partida: toda la capa con `display: none`);
+     * - `screen`: "menu", "help", "assign", "settings", "pause" o `null` (en la partida: toda la capa con `display: none`);
      * - `device`: "pad" o "keyboard", los glifos que se muestran (el último dispositivo usado en la pantalla);
      * - `menu`: `Menu.view`, `choice`: `Menu.choice`, `helpView`: `HelpScreen.view`, `assignView`: `ControlsScreen.view`
-     *   y `pauseView`: `Menu.view` del menú de pausa.
+     *   `pauseView`: `Menu.view` del menú de pausa y `settingsView`: `SettingsScreen.view`.
      */
-    update({ screen, device, menu, choice, helpView, assignView, pauseView }) {
+    update({ screen, device, menu, choice, helpView, assignView, pauseView, settingsView }) {
         flag(this.root, "off", screen === null);
         flag(this.menu.el, "off", screen !== "menu");
         flag(this.help.el, "off", screen !== "help");
         flag(this.assign.el, "off", screen !== "assign");
         flag(this.pause.el, "off", screen !== "pause");
+        flag(this.settings.el, "off", screen !== "settings");
         if (screen === "pause") this.updatePause(pauseView, device);
         else if (screen === "menu") this.updateMenu(menu, device);
         else if (screen === "help") this.updateHelp(helpView, device);
         else if (screen === "assign") this.updateAssign(assignView, choice, device);
+        else if (screen === "settings") this.settings.update(settingsView, device);
     }
 
     updateMenu(rows, device) {
@@ -284,7 +297,7 @@ export class Screens {
             flag(token.el, "p1", d.joined && d.column === 0);
             flag(token.el, "p2", d.joined && d.column === 2);
             flag(token.left, "dim", d.column === 0);
-            flag(token.right, "dim", d.column === 2 || (d.kind === "keyboard" && d.column === 1));
+            flag(token.right, "dim", d.column === 2 || (d.kind === KEYBOARD_DEVICE && d.column === 1));
             flag(token.invite, "off", d.joined);
         });
         for (const [id, token] of a.tokens) {
@@ -306,7 +319,7 @@ export class Screens {
         const el = make(doc, "div", `tok ${d.kind}`, this.assign.grid);
         const left = make(doc, "span", "tarrow l", el);
         const body = make(doc, "span", "tbody", el);
-        body.innerHTML = d.kind === "keyboard" ? icon("kb") : `${icon("pad")}<b>${d.number}</b>`;
+        body.innerHTML = d.kind === KEYBOARD_DEVICE ? icon("kb") : `${icon("pad")}<b>${d.number}</b>`;
         const right = make(doc, "span", "tarrow r", el);
         const invite = make(doc, "span", "invite", el);
         invite.innerHTML = padGlyph("A") + icon("plus");
