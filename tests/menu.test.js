@@ -61,7 +61,7 @@ function openScreen(game) {
     assert.equal(game.state.match.state, "title");
 }
 
-const column = (game, id) => game.state.asignacion.column(id);
+const column = (game, id) => game.state.controlsAssignment.column(id);
 
 test("menu: se recorre entera y se arranca la partida solo con gamepad (stick, cruceta y pantalla de asignación)", async () => {
     const game = await title();
@@ -124,8 +124,8 @@ test("asignación: valores por defecto con 0, 1 y 2 gamepads", async () => {
         const game = await title({ pads });
         key(game, "Enter");
         assert.ok(onScreen(game), `${pads} gamepads`);
-        assert.deepEqual(game.state.asignacion.assignment, assignment, `${pads} gamepads`);
-        assert.deepEqual(game.state.asignacion.bots, bots, `${pads} gamepads`);
+        assert.deepEqual(game.state.controlsAssignment.assignment, assignment, `${pads} gamepads`);
+        assert.deepEqual(game.state.controlsAssignment.bots, bots, `${pads} gamepads`);
         key(game, "Enter");
         assert.equal(game.state.match.state, "countdown", `${pads} gamepads`);
         assert.deepEqual([...game.state.bots.keys()], bots, `${pads} gamepads`);
@@ -143,18 +143,18 @@ test("asignación: cada dispositivo se mueve con su propio stick o cruceta, y lo
     tap(game, stick(-1, 0), 1);
     assert.equal(column(game, "pad:1"), 1);
     assert.equal(column(game, "pad:0"), 0, "el otro dispositivo no se mueve");
-    assert.deepEqual(game.state.asignacion.bots, [1], "J2 sin dispositivo lo maneja el bot");
+    assert.deepEqual(game.state.controlsAssignment.bots, [1], "J2 sin dispositivo lo maneja el bot");
 
     tap(game, button(DPAD.right), 0);
     assert.equal(column(game, "pad:0"), 1);
     key(game, "KeyD");
     assert.equal(column(game, "keyboard"), 1);
-    assert.deepEqual(game.state.asignacion.bots, [0, 1], "sin dispositivos, los dos son bots");
+    assert.deepEqual(game.state.controlsAssignment.bots, [0, 1], "sin dispositivos, los dos son bots");
     assert.ok(game.state.screens.assign.columns.every((c) => c.el.classes.has("bot")), "las dos columnas sin dispositivo muestran al bot");
 
     key(game, "ArrowRight");
     assert.equal(column(game, "keyboard"), 2);
-    assert.deepEqual(game.state.asignacion.bots, [0], "J1 sin dispositivo lo maneja el bot");
+    assert.deepEqual(game.state.controlsAssignment.bots, [0], "J1 sin dispositivo lo maneja el bot");
 
     tap(game, button(START));
     assert.equal(game.state.match.state, "countdown");
@@ -184,14 +184,14 @@ test("asignación: un jugador sin dispositivo queda en bot con la dificultad del
 test("asignación: un gamepad sin apretar aparece atenuado; Select o A lo suman y lo resaltan", async () => {
     const game = await title({ pads: 2 });
     key(game, "Enter");
-    const joined = () => game.state.asignacion.view.devices.map((d) => d.joined);
+    const joined = () => game.state.controlsAssignment.view.devices.map((d) => d.joined);
     assert.deepEqual(joined(), [true, false, false]);
     tap(game, button(SELECT), 1);
     assert.deepEqual(joined(), [true, false, true]);
     tap(game, button(A), 0);
     assert.deepEqual(joined(), [true, true, true]);
     assert.equal(game.state.match.state, "title", "sumarse no confirma");
-    assert.deepEqual(game.state.asignacion.view.devices.map((d) => d.label), ["Teclado y mouse", "Gamepad 1", "Gamepad 2"]);
+    assert.deepEqual(game.state.controlsAssignment.view.devices.map((d) => d.label), ["Teclado y mouse", "Gamepad 1", "Gamepad 2"]);
 });
 
 test("asignación: se navega solo con el teclado (A/D, flechas, Enter y Escape)", async () => {
@@ -226,23 +226,23 @@ test("asignación: B vuelve al menú, sin arrancar y con el cursor donde estaba"
 test("asignación: conectar o desconectar un gamepad actualiza la pantalla", async () => {
     const game = await title({ pads: 0 });
     key(game, "Enter");
-    assert.deepEqual(game.state.asignacion.ids, ["keyboard"]);
-    assert.deepEqual(game.state.asignacion.bots, [1]);
+    assert.deepEqual(game.state.controlsAssignment.ids, ["keyboard"]);
+    assert.deepEqual(game.state.controlsAssignment.bots, [1]);
     game.setPad(0);
     game.frames(2);
-    assert.deepEqual(game.state.asignacion.ids, ["keyboard", "pad:0"]);
-    assert.deepEqual(game.state.asignacion.bots, []);
+    assert.deepEqual(game.state.controlsAssignment.ids, ["keyboard", "pad:0"]);
+    assert.deepEqual(game.state.controlsAssignment.bots, []);
     assert.ok(game.state.screens.assign.tokens.has("pad:0"), "el gamepad conectado aparece como ficha");
     game.setPad(1);
     game.frames(2);
-    assert.deepEqual(game.state.asignacion.assignment, { keyboard: 0, "pad:0": 0, "pad:1": 1 });
+    assert.deepEqual(game.state.controlsAssignment.assignment, { keyboard: 0, "pad:0": 0, "pad:1": 1 });
     game.removePad(1);
     game.frames(2);
-    assert.deepEqual(game.state.asignacion.ids, ["keyboard", "pad:0"]);
-    assert.deepEqual(game.state.asignacion.assignment, { keyboard: 0, "pad:0": 1 });
+    assert.deepEqual(game.state.controlsAssignment.ids, ["keyboard", "pad:0"]);
+    assert.deepEqual(game.state.controlsAssignment.assignment, { keyboard: 0, "pad:0": 1 });
     game.removePad(0);
     game.frames(2);
-    assert.deepEqual(game.state.asignacion.assignment, { keyboard: 0 });
+    assert.deepEqual(game.state.controlsAssignment.assignment, { keyboard: 0 });
 });
 
 test("asignación: se recuerda la última y, si el dispositivo guardado ya no está, vale la de por defecto", async () => {
@@ -257,16 +257,16 @@ test("asignación: se recuerda la última y, si el dispositivo guardado ya no es
 
     const same = await title({ storage, pads: 2 });
     key(same, "Enter");
-    assert.deepEqual(same.state.asignacion.assignment, { keyboard: 0, "pad:0": null, "pad:1": 1 });
+    assert.deepEqual(same.state.controlsAssignment.assignment, { keyboard: 0, "pad:0": null, "pad:1": 1 });
 
     const fewer = await title({ storage, pads: 1 });
     key(fewer, "Enter");
-    assert.deepEqual(fewer.state.asignacion.assignment, { keyboard: 0, "pad:0": 1 });
+    assert.deepEqual(fewer.state.controlsAssignment.assignment, { keyboard: 0, "pad:0": 1 });
 
     const broken = memory({ [CONTROLS.storageKey]: "{no es json" });
     const game = await title({ storage: broken, pads: 1 });
     key(game, "Enter");
-    assert.deepEqual(game.state.asignacion.assignment, { keyboard: 0, "pad:0": 1 });
+    assert.deepEqual(game.state.controlsAssignment.assignment, { keyboard: 0, "pad:0": 1 });
 });
 
 test("asignación: con el teclado y un gamepad en el mismo jugador se combinan sin que el teclado pise al gamepad", async () => {

@@ -323,10 +323,10 @@ const benchMode = new URLSearchParams(globalThis.location?.search ?? "").get("be
 const botParam = new URLSearchParams(globalThis.location?.search ?? "").get("bot");
 const urlBots = botParam === null ? null : botParam.split(",").map((n) => Number(n) - 1).filter((k) => k >= 0 && k < players.length);
 const menu = new Menu({ storage: menuStorage() });
-const asignacion = new ControlsScreen({ storage: menuStorage() });
-const ayuda = new HelpScreen();
+const controlsAssignment = new ControlsScreen({ storage: menuStorage() });
+const helpScreen = new HelpScreen();
 const settingsScreen = new SettingsScreen(settings);
-const pausa = new Menu({ table: PAUSE });
+const pauseMenu = new Menu({ table: PAUSE });
 let menuScreen = "menu";
 let pauseScreen = "menu";
 let uiNow = 0;
@@ -622,7 +622,7 @@ function updateSettingsScreen() {
     else if (event) audio.playUi(event, uiNow);
     return event === "back";
 }
-const muertos = new WeakSet();
+const deadPlayers = new WeakSet();
 const STEP_MIN_SPEED = 1;
 let lastMatchState = match.state;
 
@@ -669,8 +669,8 @@ function sonarEventos(now) {
     players.forEach((player, k) => {
         if (player.landed) audio.play("land", k, now);
         player.landed = false;
-        if (player.dead && !muertos.has(player)) {
-            muertos.add(player);
+        if (player.dead && !deadPlayers.has(player)) {
+            deadPlayers.add(player);
             audio.play("death", k, now);
         }
     });
@@ -682,7 +682,7 @@ function sonarEventos(now) {
  * y empujar contra la pared suena como lo bloqueado.
  */
 function playAssignmentSound(previousDevices, choice) {
-    const currentDevices = asignacion.view.devices;
+    const currentDevices = controlsAssignment.view.devices;
     let event = null;
     for (const device of currentDevices) {
         const previous = previousDevices.get(device.id);
@@ -691,7 +691,7 @@ function playAssignmentSound(previousDevices, choice) {
         else if (device.column !== previous.column) event ??= device.column === 1 ? "leave" : "move";
     }
     if (!event) {
-        const pushedWall = input.devices.some((device) => device.x && asignacion.ids.includes(device.id));
+        const pushedWall = input.devices.some((device) => device.x && controlsAssignment.ids.includes(device.id));
         if (pushedWall) event = "denied";
     }
     if (!event && choice === "back") event = "back";
@@ -703,7 +703,7 @@ let lastUiState = match.state;
 let cuentaMuda = false;
 
 /** Sonido de las transiciones de `Match`: empezar y revancha suenan como jugar, y volver al menú desde el fin de partida como volver. Al entrar en `matchOver` o `title` deja enteras las plataformas rompibles. */
-function sonarTransicion() {
+function playTransitionSound() {
     if (match.state === lastUiState) return;
     if (match.state === "matchOver" || match.state === "title") breakable.reset();
     if (match.state === "countdown" && (lastUiState === "title" || lastUiState === "matchOver")) {
@@ -770,8 +770,8 @@ function resetRound() {
  */
 function startMatch() {
     applyMap(menu.choice.map);
-    input.setAssignment(asignacion.assignment);
-    seatBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
+    input.setAssignment(controlsAssignment.assignment);
+    seatBots(urlBots ?? controlsAssignment.bots, menu.choice.difficulty);
     match.begin();
     resetRound();
 }
@@ -804,7 +804,7 @@ function torsoOnScreen(player) {
  * Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1, solo si se movió después del
  * último uso del stick), si no teclado (hacia donde se camina; abajo inclina 45°).
  */
-function actualizarMira(player, state, k, now) {
+function updateAim(player, state, k, now) {
     const pos = player.torso.GetPosition();
     const x = pos.get_x();
     const y = pos.get_y();
@@ -1004,7 +1004,7 @@ function debugTerrainRefs() {
 /** Solo para las pruebas en Node (`tests/helpers/game.js`): expone el estado del juego en `globalThis.game`. */
 if (globalThis.__TEST_HOOKS__) {
     globalThis.game = {
-        asignacion, ayuda, pausa, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, startMatch,
+        controlsAssignment, helpScreen, pauseMenu, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, startMatch,
         get flood() { return flood; },
         get pickups() { return pickups; },
         get crates() { return crates; },
@@ -1030,25 +1030,25 @@ function simulatePause() {
         return;
     }
     if (pauseScreen === "controles") {
-        const previousTab = ayuda.tab;
-        if (ayuda.update(input.menu) === "back") {
+        const previousTab = helpScreen.tab;
+        if (helpScreen.update(input.menu) === "back") {
             pauseScreen = "menu";
             audio.playUi("back", uiNow);
-        } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
+        } else if (helpScreen.tab !== previousTab) audio.playUi("tab", uiNow);
         return;
     }
     if (anyStartPressed() || input.menu.back) {
         match.resume();
-        sonarTransicion();
+        playTransitionSound();
         return;
     }
-    const previousRow = pausa.cursor;
-    const choice = pausa.update(input.menu);
-    if (pausa.cursor !== previousRow) audio.playUi("focus", uiNow);
+    const previousRow = pauseMenu.cursor;
+    const choice = pauseMenu.update(input.menu);
+    if (pauseMenu.cursor !== previousRow) audio.playUi("focus", uiNow);
     if (choice === "resume") match.resume();
     else if (choice === "controls") {
         audio.playUi("confirm", uiNow);
-        ayuda.open();
+        helpScreen.open();
         pauseScreen = "controles";
     } else if (choice === "settings") {
         audio.playUi("confirm", uiNow);
@@ -1060,7 +1060,7 @@ function simulatePause() {
         menu.reset();
         menuScreen = "menu";
     }
-    sonarTransicion();
+    playTransitionSound();
 }
 
 /**
@@ -1084,22 +1084,22 @@ function simulate(frameDt, inTitle, realFrameDt) {
     if (inTitle) {
         const deviceIds = input.devices.map((d) => d.id);
         if (menuScreen === "asignacion") {
-            asignacion.sync(deviceIds);
-            const previousDevices = new Map(asignacion.view.devices.map((d) => [d.id, d]));
-            const choice = asignacion.update(input.devices);
+            controlsAssignment.sync(deviceIds);
+            const previousDevices = new Map(controlsAssignment.view.devices.map((d) => [d.id, d]));
+            const choice = controlsAssignment.update(input.devices);
             playAssignmentSound(previousDevices, choice);
             if (choice === "start") {
-                asignacion.save();
+                controlsAssignment.save();
                 startMatch();
             } else if (choice === "back") menuScreen = "menu";
         } else if (menuScreen === "settings") {
             if (updateSettingsScreen()) menuScreen = "menu";
         } else if (menuScreen === "controles") {
-            const previousTab = ayuda.tab;
-            if (ayuda.update(input.menu) === "back") {
+            const previousTab = helpScreen.tab;
+            if (helpScreen.update(input.menu) === "back") {
                 menuScreen = "menu";
                 audio.playUi("back", uiNow);
-            } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
+            } else if (helpScreen.tab !== previousTab) audio.playUi("tab", uiNow);
         } else {
             const previousRow = menu.cursor;
             const previousChoice = JSON.stringify(menu.choice);
@@ -1110,13 +1110,13 @@ function simulate(frameDt, inTitle, realFrameDt) {
             }
             if (choice) audio.playUi("confirm", uiNow);
             if (choice === "controls") {
-                ayuda.open();
+                helpScreen.open();
                 menuScreen = "controles";
             } else if (choice === "settings") {
                 settingsScreen.open();
                 menuScreen = "settings";
             } else if (choice === "play") {
-                asignacion.open(deviceIds);
+                controlsAssignment.open(deviceIds);
                 if (urlBots) startMatch();
                 else menuScreen = "asignacion";
             }
@@ -1138,9 +1138,9 @@ function simulate(frameDt, inTitle, realFrameDt) {
         menu.reset();
         menuScreen = "menu";
     }
-    sonarTransicion();
+    playTransitionSound();
     if (match.state === "paused") {
-        pausa.reset();
+        pauseMenu.reset();
         pauseScreen = "menu";
         jumpPending.fill(false);
         controls = inputs.map(neutro);
@@ -1161,12 +1161,12 @@ function simulate(frameDt, inTitle, realFrameDt) {
         const state = controls[k];
         if (cheats.infiniteLiquid) refillTanks(player);
         player.guard(state.block);
-        actualizarMira(player, state, k, now);
+        updateAim(player, state, k, now);
 
         const wantsFlipX = player.aimDir.x < -0.05 ? true : player.aimDir.x > 0.05 ? false : player.flipX;
         if (!player.dead && !player.rolling(now) && !player.recovering() && player.attack === null && player.flipX !== wantsFlipX) {
             girar(k, wantsFlipX);
-            actualizarMira(players[k], state, k, now);
+            updateAim(players[k], state, k, now);
         }
         player = players[k];
 
@@ -1520,16 +1520,16 @@ function loop(nowMs) {
             device: uiDevice,
             menu: menu.view,
             choice: menu.choice,
-            helpView: ayuda.view,
-            assignView: asignacion.view,
+            helpView: helpScreen.view,
+            assignView: controlsAssignment.view,
             settingsView: settingsScreen.view,
         });
     } else if (match.state === "paused") {
         screens.update({
             screen: PAUSE_SCREEN_NAMES[pauseScreen],
             device: uiDevice,
-            pauseView: pausa.view,
-            helpView: ayuda.view,
+            pauseView: pauseMenu.view,
+            helpView: helpScreen.view,
             settingsView: settingsScreen.view,
         });
     } else screens.update({ screen: null });

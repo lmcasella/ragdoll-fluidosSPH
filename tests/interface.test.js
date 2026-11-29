@@ -139,7 +139,7 @@ test("el menú se navega con gamepad y el DOM refleja el foco y los valores", as
 
 test("la asignación refleja los dispositivos: fichas, columnas, bots y glifos", async () => {
     const game = await title({ pads: 2 });
-    const { screens, asignacion } = game.state;
+    const { screens, controlsAssignment } = game.state;
     goTo(game, "play");
     tap(game, { buttons: [A] });
     const { assign } = screens;
@@ -170,7 +170,7 @@ test("la asignación refleja los dispositivos: fichas, columnas, bots y glifos",
     tap(game, stick(-1, 0), 1);
     assert.deepEqual(assign.columns.map((c) => c.el.classes.has("bot")), [false, true], "J2 sin dispositivo: el bot");
     assert.ok(assign.columns[1].status.innerHTML.includes("ic-bot"));
-    assert.deepEqual(asignacion.view.bots, [1]);
+    assert.deepEqual(controlsAssignment.view.bots, [1]);
 
     key(game, "ArrowRight");
     assert.ok(assign.hints.innerHTML.includes("Enter") && !assign.hints.innerHTML.includes("g-a"), "glifos del teclado tras usarlo");
