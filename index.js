@@ -66,7 +66,7 @@ import { PickupView } from "./src/render/pickupView.js";
 import { CrateView } from "./src/render/crateView.js";
 import { AimLaserView } from "./src/render/aimLaserView.js";
 import { HitEffectsView } from "./src/render/hitEffectsView.js";
-import { WeaponWheelView, WHEEL_RADII } from "./src/render/weaponWheelView.js";
+import { WeaponWheelView, wheelInnerRadius } from "./src/render/weaponWheelView.js";
 import { DebugView } from "./src/render/debugView.js";
 import { DebugPanel } from "./src/ui/debugPanel.js";
 import { BenchPanel } from "./src/ui/benchPanel.js";
@@ -377,7 +377,7 @@ scene.addOccluderFilters(levelView.surfaceFilter);
 const aimLaserView = new AimLaserView({ ...overlayOptions, playerCount: players.length });
 const hitEffectsView = new HitEffectsView(overlayOptions);
 const debugView = new DebugView({ ...overlayOptions, debug });
-const weaponWheelView = new WeaponWheelView({ ...overlayOptions, playerCount: players.length });
+const weaponWheelView = new WeaponWheelView({ parent: scene.overlayLayer, world: scene.world, playerTints: PLAYER_TINTS.slice(0, players.length) });
 const adhesion = new Adhesion(particleSystem, store, wallContact);
 instances.push(adhesion);
 const stagePrizes = new StagePrizes();
@@ -639,16 +639,16 @@ function arrancarPartida() {
 // solo si se movió después del último uso del stick), si no teclado (hacia donde se camina;
 // abajo inclina 45°)
 /**
- * Dirección de la rueda (`wheel` o `wheelPick`) en metros, Y arriba. Con `pointer` (mouse de J1) es el
- * mouse respecto del torso, y (0, 0) dentro del radio interno de la rueda.
+ * Dirección de la rueda (`wheel` o `wheelPick`), Y arriba. Con `pointer` (mouse de J1) es el mouse respecto del
+ * torso en px de pantalla, y (0, 0) dentro del hueco central de la rueda, que tiene tamaño fijo en pantalla.
  */
 function direccionRueda(dir, player) {
     if (!dir.pointer) return dir;
     const pos = player.torso.GetPosition();
-    const m = camera.toWorld(dir.pointer.x, dir.pointer.y);
-    const dx = m.x - pos.get_x();
-    const dy = m.y - pos.get_y();
-    return vectorLength(dx, dy) < WHEEL_RADII.inner ? { x: 0, y: 0 } : { x: dx, y: dy };
+    camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
+    const dx = dir.pointer.x - wheelScreen.x;
+    const dy = wheelScreen.y - dir.pointer.y;
+    return vectorLength(dx, dy) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: dx, y: dy };
 }
 
 function actualizarMira(player, state, k, now) {
@@ -1079,6 +1079,7 @@ const HEAD_BODY = "b_1";
 const HEAD_RADIUS = robotRag.json.bodies.find((b) => b.id === HEAD_BODY).fixtures[0].shape.radius;
 const WEAPON_ICONS = { [FLUID.WATER]: "agua", [FLUID.ACID]: "acido", [FLUID.LAVA]: "lava", [FLUID.HONEY]: "miel" };
 const hudScreen = { x: 0, y: 0 };
+const wheelScreen = { x: 0, y: 0, width: 0, height: 0 };
 const hudTorso = { x: 0, y: 0 };
 const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign" };
 
@@ -1311,14 +1312,16 @@ function loop(nowMs) {
             weaponWheelView.hide(k);
             return;
         }
-        const pos = player.torso.GetPosition();
         const direction = direccionRueda(wheel, player);
+        const pos = player.torso.GetPosition();
+        camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
+        wheelScreen.width = camera.viewW;
+        wheelScreen.height = camera.viewH;
         weaponWheelView.show(
             k,
-            pos.get_x(),
-            pos.get_y(),
+            wheelScreen,
             owned.map((w) => ({
-                name: w.name,
+                icon: WEAPON_ICONS[w.id],
                 color: w.color,
                 fill: player.tanks.get(w.id) / w.tank,
                 equipped: w.id === player.weapon,

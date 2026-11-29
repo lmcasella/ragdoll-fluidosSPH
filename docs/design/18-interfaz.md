@@ -11,7 +11,7 @@ El HUD y los menús quedan en HTML + CSS aunque el juego pase a dibujarse en un 
 ## 0. Principios
 
 1. **Íconos y estados antes que palabras.** Una palabra queda solo si sin ella no se entiende la acción. Hoy quedan: el logo, "J1"/"J2" en las insignias, "¡YA!", los nombres de acción en la pantalla de controles y las unidades "%" y "m".
-2. **La interfaz acompaña al robot, no lo domina.** Escala de referencia: el robot mide ~1,2 m. Con la cámara (40 px/m × zoom, zoom 0,84–1,6 a 1080 de alto) ocupa **~41 px ref con el Clásico completo en pantalla**, hasta ~77 px con el zoom máximo, y ~32 px en Infinito (vista de 40 m). Regla: nada del HUD de partida pasa de **1,8 veces el alto del robot en la vista completa del Clásico (≈ 72 px)**, salvo los carteles de cuenta regresiva y fin de ronda, que aparecen cuando no se pelea.
+2. **La interfaz acompaña al robot, no lo domina.** Escala de referencia: el robot mide ~1,2 m. Con la cámara (40 px/m × zoom, zoom 0,84–1,6 a 1080 de alto) ocupa **~41 px ref con el Clásico completo en pantalla**, hasta ~77 px con el zoom máximo, y ~32 px en Infinito (vista de 40 m). Regla: nada del HUD de partida pasa de **1,8 veces el alto del robot en la vista completa del Clásico (≈ 72 px)**, salvo los carteles de cuenta regresiva y fin de ronda, que aparecen cuando no se pelea, y la rueda de armas (§3.11), que mide 264 px ref con el sector apuntado y no escala con el zoom.
 3. **Visibilidad por estado.** La capa de HUD de partida (paneles, marcador, aviso, medidor, daño) se muestra solo en `countdown`, `playing`, `roundEnd` y `matchEnd`. En el menú, en controles y en la asignación queda oculta (`display: none`, no solo transparente).
 4. **Amarillo (`--focus`) solo para foco y acción primaria.** El daño nunca usa amarillo ni brillo dorado.
 
@@ -202,6 +202,15 @@ Todo el HUD de partida queda por encima de y 128, salvo el medidor de Infinito y
 - Centro: `i-crown` 72 en el color del ganador sobre la insignia 150 con brillo · marcador 110 (perdedor `--text-3`, ganador en su color) con rombos.
 - Botones 200 × 92, separación 24: **[A] `i-retry`** (primario, foco) y **[Start] `i-home`** (secundario). Ícono 48 + glifo 36. Con teclado, los glifos pasan a Enter y Esc (regla de glifos de §1). Sin texto debajo.
 - Bloqueo del primer segundo: los dos al 40 % con barra inferior que se vacía en 1 s.
+
+### 3.11 Rueda de armas
+Aparece solo mientras el jugador mantiene LB (controles en `10-controles.md` §10.2). Se dibuja en el canvas del juego (decisión del 28/11: no pasa a HTML) pero con las medidas de la interfaz: **tamaño fijo en pantalla** (caja de 300 px ref, escalada con `--u`), centrada en el torso y acotada para quedar entera en pantalla con 16 px ref de margen. No escala con el zoom de la cámara. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §5.
+- Sectores: las armas que tiene el jugador, la primera arriba y en sentido horario (con 4: agua arriba, ácido a la derecha, lava abajo, miel a la izquierda, como la cruceta). Con una sola arma, anillo entero.
+- Fondo: círculo oscuro de radio 124 con el centro hueco (radio 46) para ver al robot. Cada sector es un anillo de radio 46–118, `--panel` con borde `--line-2`.
+- Ícono del arma (40, en su color) con la barra del tanque debajo. Sin nombres ni letras. Tanque vacío: ícono `--text-3` al 35 %.
+- Sector apuntado: crece a radio 132, se llena con el color del arma (gris si el tanque está vacío), el ícono pasa a `--panel-ink` y lleva una franja exterior de 6 en el color del jugador. El arma en la mano lleva una franja interior blanca de 6.
+- Insignia J1/J2 arriba a la izquierda de la caja. Con el stick al centro: anillo punteado y ✕ de cancelar.
+- Las animaciones de abrir y de elegir (spec §5) quedan para después.
 
 ## 4. Sonidos de interfaz
 

@@ -1,4 +1,5 @@
 import { clampUnit } from "../core/math/scalar.js";
+import { WEAPON_GLYPHS, WEAPON_GLYPH_SIDE, WEAPON_ICONS } from "./weaponGlyphs.js";
 
 /**
  * Piezas comunes de la interfaz HTML (docs/design/18-interfaz.md): el sprite de íconos, los glifos de botones y las
@@ -6,17 +7,18 @@ import { clampUnit } from "../core/math/scalar.js";
  * (menús). Los estilos están en `src/ui/ui.css`.
  */
 
-/** Armas en el orden de la cruceta: arriba, derecha, abajo, izquierda (el de la posición en `WEAPONS`). */
-export const WEAPON_ICONS = ["agua", "acido", "lava", "miel"];
+export { WEAPON_ICONS };
+
+/** Símbolos del sprite de las armas, armados desde `WEAPON_GLYPHS` (agua, ácido, lava y miel). */
+const WEAPON_SYMBOLS = WEAPON_ICONS.map(
+    (name) => `<symbol id="i-${name}" viewBox="0 0 ${WEAPON_GLYPH_SIDE} ${WEAPON_GLYPH_SIDE}">${WEAPON_GLYPHS[name]}</symbol>`,
+).join("\n");
 
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"';
 
 /** Sprite SVG con todos los íconos de 24 × 24: los de armas rellenos y el resto con trazo de 2,5 redondeado. */
 export const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="i-agua" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5C9 7 5.5 10.6 5.5 14.6a6.5 6.5 0 0 0 13 0C18.5 10.6 15 7 12 2.5z"/></symbol>
-<symbol id="i-acido" viewBox="0 0 24 24"><path fill="currentColor" d="M10 3.5C7.6 7.2 4.8 10.1 4.8 13.4a5.2 5.2 0 0 0 10.4 0C15.2 10.1 12.4 7.2 10 3.5z"/><circle cx="18.5" cy="6.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="19" cy="13" r="1.5" fill="currentColor"/><circle cx="16" cy="19.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
-<symbol id="i-lava" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c1.2 3.6 5.8 6 5.8 11.2A5.8 5.8 0 0 1 6.2 13.2c0-2.3 1-3.8 2.4-5.2.2 2 1 3.2 2.3 3.6C10.4 8 11 4.8 12 2z"/></symbol>
-<symbol id="i-miel" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l7.5 4.3v8.6L15 18v3.5a1.5 1.5 0 0 1-3 0V19.7l-7.5-4.3V6.8z"/></symbol>
+${WEAPON_SYMBOLS}
 <symbol id="i-puno" viewBox="0 0 24 24"><path fill="currentColor" d="M6 9.5a2 2 0 0 1 2-2h8.5a2.5 2.5 0 0 1 2.5 2.5v4.5a6 6 0 0 1-6 6h-2A5 5 0 0 1 6 15.5zM8 5.5a1.5 1.5 0 0 1 3 0V7H8zm3.5-.5a1.5 1.5 0 0 1 3 0v2h-3zm3.5.5a1.5 1.5 0 0 1 3 0V7h-3z"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path fill="currentColor" d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2v3c-2.5 0-2.5-2-5-2s-2.5 2-5 2-2.5-2-5-2-2.5 2-5 2zM12 3l4 5h-2.5v3h-3V8H8z"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4l7 8h-4.5v8h-5v-8H5z"/></symbol>

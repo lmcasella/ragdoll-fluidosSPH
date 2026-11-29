@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Waterbots · maqueta Ajustes, rueda de armas y debug del Sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet" />
+<style>
+:root {
+    --p1: #5468ff; --p1-ink: #060a26; --p1-soft: rgba(84,104,255,.22);
+    --p2: #f23a2e; --p2-ink: #1f0404; --p2-soft: rgba(242,58,46,.22);
+    --panel: rgba(11,12,19,.86); --panel-2: #161824; --panel-3: #1f2230;
+    --line: rgba(255,255,255,.1); --line-2: rgba(255,255,255,.24);
+    --scrim: rgba(8,9,14,.62);
+    --text: #f3f5fa; --text-2: #b4b8c8; --text-3: #737889;
+    --focus: #ffd84a; --focus-ink: #1d1600;
+    --danger: #ff3dc8; --hazard: #ffcc44; --flood: #40dcff;
+    --w-agua: #5aaaff; --w-acido: #32ff32; --w-lava: #ff5014; --w-miel: #ffc832;
+    --g-a: #6bd66b; --g-b: #ff6060; --g-x: #4fa8ff; --g-y: #ffd84a; --g-body: #1c1e29;
+    /* tokens nuevos */
+    --on: #6bd66b;
+    --steel-hi: rgba(255,255,255,.07);
+    --panel-ink: #0b0c13;
+    --font-display: "Chakra Petch", "Segoe UI", sans-serif;
+    --font-ui: "Barlow Semi Condensed", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #050608; overflow: hidden; color: var(--text); font-family: var(--font-ui); font-weight: 600; }
+
+/* ---------- cromo de la maqueta (no es interfaz del juego) ---------- */
+.chrome { position: fixed; left: 0; right: 0; top: 0; height: 40px; display: flex; gap: 6px; align-items: center; padding: 0 10px; background: #000; z-index: 10; font: 13px/1 monospace; color: #888; }
+.chrome button { font: 13px/1 monospace; background: #222; color: #ddd; border: 1px solid #444; padding: 6px 10px; cursor: pointer; }
+.chrome button.on { background: #ddd; color: #000; }
+.chrome .sep { flex: 1; }
+.note { position: absolute; font: 14px/1.35 monospace; color: #9fa4b8; border: 1px dashed #555c70; padding: 6px 8px; background: rgba(0,0,0,.6); pointer-events: none; }
+
+/* ---------- escenario 1920 × 1080 escalado ---------- */
+.viewport { position: fixed; left: 0; right: 0; top: 40px; bottom: 0; display: grid; place-items: center; }
+.stage { position: relative; width: 1920px; height: 1080px; transform-origin: center; overflow: hidden; flex: 0 0 auto; }
+
+/* ---------- escenario de fondo (aproximación del arte nuevo) ---------- */
+.scene { position: absolute; inset: 0; background: linear-gradient(#141821, #232631 55%, #2e2925); }
+.scene .far { position: absolute; left: -40px; right: -40px; bottom: 330px; height: 520px; opacity: .9;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 210px, #1b1f29 210px 290px, transparent 290px 420px),
+      repeating-linear-gradient(90deg, transparent 0 90px, #20242e 90px 130px, transparent 130px 260px),
+      linear-gradient(transparent 0 40%, #1e222b 40%);
+    -webkit-mask: linear-gradient(transparent, #000 25%); mask: linear-gradient(transparent, #000 25%); }
+.scene .pipes { position: absolute; left: 0; right: 0; top: 330px; height: 26px; background: linear-gradient(#3b3f49, #25282f); box-shadow: 0 60px 0 -6px #2a2d35, 0 130px 0 -8px #30333b; opacity: .8; }
+.scene .light { position: absolute; left: 980px; top: 120px; width: 900px; height: 700px; background: radial-gradient(closest-side, rgba(255,196,120,.18), transparent); }
+.plat { position: absolute; height: 46px;
+    background:
+      radial-gradient(40px 14px at 20% 30%, rgba(150,70,30,.55), transparent),
+      radial-gradient(60px 18px at 70% 60%, rgba(130,60,25,.5), transparent),
+      repeating-linear-gradient(90deg, transparent 0 118px, rgba(0,0,0,.35) 118px 120px),
+      linear-gradient(#80858f, #4e525b 45%, #3a3d44);
+    border-top: 3px solid #a7adb8; box-shadow: 0 8px 0 #1c1e23; }
+.pool { position: absolute; background: linear-gradient(#2f6fe0, #163a80); border-top: 4px solid #9ad6ff; opacity: .92; }
+.pool::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(100deg, transparent 0 30px, rgba(255,255,255,.08) 30px 34px); }
+.blob { position: absolute; border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%; }
+.blob.lava { background: #ff5014; box-shadow: 0 0 40px 10px rgba(255,80,20,.6); }
+.blob.miel { background: #ffc832; }
+.blob.acido { background: #32ff32; }
+.blob.agua { background: #5aaaff; }
+.robot { position: absolute; width: 34px; height: 58px; }
+.robot i { position: absolute; display: block; background: linear-gradient(90deg, #9aa1ad, #5d636e); border: 1.5px solid #2a2d33; border-radius: 4px; }
+.robot .head { left: 8px; top: 0; width: 18px; height: 14px; }
+.robot .head::after { content: ""; position: absolute; left: 3px; right: 3px; top: 4px; height: 4px; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.robot .torso { left: 4px; top: 15px; width: 26px; height: 22px; border-bottom: 4px solid var(--c); }
+.robot .leg { top: 38px; width: 9px; height: 20px; }
+.robot .leg.l { left: 7px; } .robot .leg.r { left: 18px; }
+.robot.p1 { --c: var(--p1); } .robot.p2 { --c: var(--p2); }
+/* efectos que cambian con los interruptores de Gráficos (solo para la maqueta) */
+.scene.no-parallax .far, .scene.no-parallax .pipes { display: none; }
+.scene.no-light .light { display: none; }
+.scene.no-materials .plat { background: #5a5e66; border-top-color: #7c818b; }
+.scene.no-metal .robot i { background: #7b818c; }
+.scene.no-refraction .pool::after { display: none; }
+.scene.no-lavaglow .blob.lava { box-shadow: none; }
+.scene.lowres { filter: blur(.7px); }
+
+/* ---------- HUD de partida mínimo (contexto) ---------- */
+.hudp { position: absolute; top: 16px; width: 420px; height: 72px; background: var(--panel); display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.hudp.p1 { left: 16px; box-shadow: inset 4px 0 0 var(--p1); clip-path: polygon(0 0,100% 0,100% calc(100% - 26px),calc(100% - 26px) 100%,0 100%); }
+.hudp.p2 { right: 16px; flex-direction: row-reverse; box-shadow: inset -4px 0 0 var(--p2); clip-path: polygon(0 0,100% 0,100% 100%,26px 100%,0 calc(100% - 26px)); }
+.hudp .bar { width: 300px; height: 16px; background: rgba(255,255,255,.07); border: 2px solid var(--line-2); transform: skewX(-14deg); }
+.hudp.p2 .bar { transform: skewX(14deg); }
+.hudp .bar b { display: block; height: 100%; width: 72%; background: linear-gradient(#a3aeff, var(--p1) 55%, #3445d6); }
+.hudp.p2 .bar b { margin-left: auto; width: 55%; background: linear-gradient(#ff8c84, var(--p2) 55%, #b81e14); }
+.hudp .num { font: 700 36px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.score { position: absolute; left: 50%; top: 16px; translate: -50% 0; height: 56px; padding: 0 18px; background: var(--panel); display: flex; align-items: center; gap: 16px; font: 700 28px/1 var(--font-display); }
+.score .pip { width: 16px; height: 16px; transform: rotate(45deg); border: 2px solid rgba(255,255,255,.28); border-radius: 2px; }
+.score .clock-off { color: var(--text-3); }
+
+/* ---------- piezas comunes ---------- */
+.ic { width: 24px; height: 24px; flex: 0 0 auto; }
+.badge { display: inline-flex; align-items: center; justify-content: center; font: 700 26px/1 var(--font-display); width: 52px; height: 52px; border-radius: 6px; flex: 0 0 auto; }
+.badge.p1 { background: var(--p1); color: var(--p1-ink); } .badge.p2 { background: var(--p2); color: var(--p2-ink); }
+.badge.s28 { width: 28px; height: 28px; font-size: 15px; border-radius: 4px; }
+.g { display: inline-flex; align-items: center; justify-content: center; position: relative; font-family: var(--font-display); font-weight: 700; line-height: 1; color: var(--text); background: var(--g-body); border: 3px solid var(--line-2); height: calc(var(--gs,36) * 1px); min-width: calc(var(--gs,36) * 1px); font-size: calc(var(--gs,36) * .46px); flex: 0 0 auto; }
+.g-face { border-radius: 50%; width: calc(var(--gs,36) * 1px); }
+.g-a { color: var(--g-a); border-color: var(--g-a); } .g-b { color: var(--g-b); border-color: var(--g-b); }
+.g-bumper { border-radius: 10px 10px 4px 4px; padding: 0 8px; min-width: calc(var(--gs,36) * 1.4px); }
+.g-stick { border-radius: 50%; width: calc(var(--gs,36) * 1px); box-shadow: inset 0 0 0 4px var(--g-body), inset 0 0 0 6px var(--line-2); }
+.g-dpad { border: 0; background: none; width: calc(var(--gs,36) * 1px); }
+.g-dpad i { position: absolute; left: 50%; top: 50%; width: 36%; height: 100%; transform: translate(-50%,-50%); background: var(--g-body); border: 3px solid var(--line-2); border-radius: 5px; }
+.g-dpad i + i { width: 100%; height: 36%; }
+.k { display: inline-flex; align-items: center; justify-content: center; min-width: calc(var(--ks,34) * 1px); height: calc(var(--ks,34) * 1px); padding: 0 9px; font: 700 calc(var(--ks,34) * .45px)/1 var(--font-display); color: #12131a; background: linear-gradient(#e9ebf2, #c9ccd8); border-radius: 6px; border-bottom: 4px solid #8d91a3; flex: 0 0 auto; white-space: nowrap; }
+.plus { font: 700 22px/1 var(--font-display); color: var(--text-2); }
+.hint { display: inline-flex; align-items: center; gap: 8px; }
+.hint > .ic { width: 28px; height: 28px; color: var(--text-2); }
+.hintbar { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; align-items: center; gap: 36px; }
+
+.veil { position: absolute; inset: 0; background: radial-gradient(90% 90% at 50% 50%, var(--scrim), rgba(4,5,9,.85)); }
+.logo { position: absolute; left: 0; right: 0; top: 150px; translate: 0 -50%; text-align: center; font: italic 700 120px/1 var(--font-display); letter-spacing: .02em; text-shadow: 0 6px 0 rgba(0,0,0,.5); }
+
+/* fila de menú: chapa (radio 4, brillo superior) */
+.mcol { position: absolute; left: 50%; top: 340px; translate: -50% 0; width: 560px; display: flex; flex-direction: column; gap: 14px; }
+.mrow { position: relative; display: flex; align-items: center; gap: 14px; padding: 0 20px; min-height: 64px;
+    background: linear-gradient(var(--steel-hi), transparent 40%), var(--panel);
+    border: 3px solid var(--line); border-radius: 4px;
+    transition: border-color .12s ease-out, box-shadow .12s ease-out, background-color .12s ease-out; }
+.mrow.focus { border-color: var(--focus); box-shadow: 0 0 0 4px rgba(255,216,74,.18); }
+.mrow.focus::before { content: ""; position: absolute; left: -3px; top: 22%; height: 56%; width: 6px; border-radius: 3px; background: var(--focus); }
+.mrow .ricon { display: inline-flex; gap: 10px; color: var(--text-3); }
+.mrow .ricon .ic { width: 40px; height: 40px; }
+.mrow.focus .ricon { color: var(--focus); }
+.mrow .val { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mrow .val > .ic { width: 36px; height: 36px; }
+.mrow .word { font: 700 32px/1 var(--font-ui); }
+.mrow.focus .word { color: var(--focus); }
+.arrow { width: 0; height: 0; border-top: 12px solid transparent; border-bottom: 12px solid transparent; opacity: .45; }
+.arrow.l { border-right: 16px solid var(--text); } .arrow.r { border-left: 16px solid var(--text); }
+.mrow.focus .arrow.l { border-right-color: var(--focus); } .mrow.focus .arrow.r { border-left-color: var(--focus); }
+.arrow.dim { opacity: .12; }
+.m-map { height: 120px; } .m-bot { height: 88px; } .m-link { height: 76px; justify-content: center; }
+.m-play { height: 104px; justify-content: center; background: var(--panel-3); border-color: var(--line-2); }
+.m-play .ricon .ic { width: 48px; height: 48px; color: var(--text); }
+.m-play.focus { background: var(--focus); box-shadow: 0 0 0 6px rgba(255,216,74,.22); }
+.m-play.focus .ricon .ic { color: var(--focus-ink); }
+.m-pause { height: 88px; }
+.thumb svg { width: 160px; height: 90px; border-radius: 4px; border: 2px solid var(--line-2); display: block; }
+.pips3 { display: inline-flex; gap: 10px; } .pips3 .ic { width: 24px; height: 24px; }
+.ic.on { color: var(--text); } .ic.empty { color: var(--line-2); }
+.pmark { position: absolute; left: 50%; top: 250px; translate: -50% -50%; } .pmark .ic { width: 120px; height: 120px; }
+.pause .mcol { top: 380px; }
+
+/* ---------- Ajustes ---------- */
+.veil-side { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6,7,11,.92) 0 900px, rgba(6,7,11,.55) 1100px, rgba(6,7,11,.15) 1500px); }
+.tabs { position: absolute; left: 120px; top: 64px; display: flex; align-items: center; gap: 16px; }
+.seg { height: 64px; padding: 0 22px; display: inline-flex; align-items: center; gap: 12px; background: var(--panel); border: 3px solid var(--line); border-radius: 4px; color: var(--text-2); font: 700 28px/1 var(--font-ui); transition: background-color .12s ease-out, color .12s ease-out; }
+.seg .ic { width: 36px; height: 36px; }
+.seg.on { background: var(--focus); border-color: var(--focus); color: var(--focus-ink); }
+.spanel { position: absolute; left: 120px; top: 160px; width: 840px; display: flex; flex-direction: column; gap: 8px; }
+.spanel.fade { animation: fadein .12s ease-out; }
+.srow { height: 64px; padding: 0 20px 0 18px; }
+.srow .lbl { flex: 1; font: 600 28px/1 var(--font-ui); color: var(--text); white-space: nowrap; }
+.srow .ricon .ic { width: 32px; height: 32px; }
+.srow.tall { height: 88px; }
+.sdiv { height: 2px; margin: 8px 0; background: var(--line); }
+/* deslizador */
+.slider { display: flex; align-items: center; gap: 18px; }
+.track { position: relative; width: 400px; height: 14px; background: rgba(255,255,255,.07); border: 2px solid var(--line-2); }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text-2); }
+.track .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(0,0,0,.65) calc(10% - 2px) 10%); }
+.track .knob { position: absolute; top: 50%; width: 10px; height: 30px; translate: -50% -50%; background: var(--text); border-radius: 2px; }
+.mrow.focus .track .fill { background: var(--focus); }
+.mrow.focus .track .knob { background: var(--focus); box-shadow: 0 0 0 3px rgba(255,216,74,.25); }
+.pct { width: 96px; text-align: right; font: 700 36px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.pct small { font-size: 20px; color: var(--text-2); margin-left: 2px; }
+.pct.zero { color: var(--text-3); }
+/* interruptor */
+.switch { position: relative; width: 72px; height: 36px; border-radius: 18px; background: var(--panel-3); border: 2px solid var(--line-2); flex: 0 0 auto; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--text-3); }
+.switch.on { background: var(--on); border-color: var(--on); }
+.switch.on::after { left: 40px; background: var(--panel-ink); }
+/* calidad */
+.presets { display: flex; gap: 8px; align-items: center; }
+.pill { height: 48px; min-width: 104px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--line-2); border-radius: 4px; color: var(--text-2); font: 700 24px/1 var(--font-ui); }
+.pill.cur { background: var(--text); border-color: var(--text); color: var(--panel-ink); }
+.mrow.focus .pill.cur { background: var(--focus); border-color: var(--focus); color: var(--focus-ink); }
+.pill.custom { border-style: dashed; opacity: .35; }
+.pill.custom.cur { opacity: 1; border-style: solid; }
+.valsel { display: flex; align-items: center; gap: 14px; }
+.valsel .v { min-width: 150px; text-align: center; font: 700 26px/1 var(--font-ui); }
+.warn { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font: 600 20px/1 var(--font-ui); background: rgba(255,255,255,.08); padding: 6px 10px; border-radius: 4px; }
+.warn .ic { width: 22px; height: 22px; }
+.desc { position: absolute; left: 120px; width: 840px; font: 500 24px/1.3 var(--font-ui); color: var(--text-2); padding-left: 21px; border-left: 3px solid var(--line-2); }
+@keyframes fadein { from { opacity: 0; translate: 0 6px; } }
+
+/* ---------- Rueda de armas ---------- */
+.wheel { position: absolute; width: 300px; height: 300px; translate: -50% -50%; }
+.wheel.anim { animation: wheelin .12s ease-out; }
+.wheel svg.w { width: 300px; height: 300px; overflow: visible; display: block; }
+.wheel .wbadge { position: absolute; left: 28px; top: 28px; }
+.wheel .sect { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; }
+.wheel .sect.sel { stroke: none; }
+.wheel .tankbg { fill: rgba(0,0,0,.55); stroke: var(--line-2); stroke-width: 1; }
+.wheel .pick { animation: pickflash .16s ease-out; }
+@keyframes wheelin { from { opacity: 0; scale: .9; } }
+@keyframes pickflash { 0% { filter: brightness(2.2); } }
+
+/* ---------- Debug (Sandbox) ---------- */
+.dbg { position: absolute; left: 16px; top: 140px; width: 480px; padding: 10px 12px 14px;
+    background: linear-gradient(var(--steel-hi), transparent 30px), var(--panel);
+    border-top: 4px solid var(--text-3);
+    clip-path: polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%); }
+.dbg .head { display: flex; align-items: center; gap: 10px; height: 40px; font: 700 24px/1 var(--font-display); color: var(--text-2); }
+.dbg .head .ic { width: 26px; height: 26px; }
+.dbg .sec { margin: 10px 0 6px; font: 700 16px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
+.dbg .sec::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+.dbg .rows { display: flex; flex-direction: column; gap: 4px; }
+.drow { position: relative; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: rgba(255,255,255,.03); border: 2px solid transparent; border-radius: 4px; }
+.drow > .ic { width: 24px; height: 24px; color: var(--text-3); }
+.drow .lbl { flex: 1; font: 600 22px/1 var(--font-ui); }
+.drow.focus { border-color: var(--focus); background: rgba(255,216,74,.06); }
+.drow.focus::before { content: ""; position: absolute; left: -2px; top: 20%; height: 60%; width: 5px; border-radius: 3px; background: var(--focus); }
+.drow.focus > .ic { color: var(--focus); }
+.drow .switch { width: 56px; height: 28px; }
+.drow .switch::after { width: 18px; height: 18px; top: 3px; left: 3px; }
+.drow .switch.on::after { left: 31px; }
+.drow .dsel { display: flex; align-items: center; gap: 10px; }
+.drow .dsel .v { min-width: 110px; text-align: center; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font: 700 20px/1 var(--font-ui); }
+.drow .dsel .v > .ic { width: 22px; height: 22px; }
+.drow .arrow { border-top-width: 9px; border-bottom-width: 9px; }
+.drow .arrow.l { border-right-width: 12px; } .drow .arrow.r { border-left-width: 12px; }
+.drow.focus .arrow.l { border-right-color: var(--focus); } .drow.focus .arrow.r { border-left-color: var(--focus); }
+.drow .pips3 .ic { width: 16px; height: 16px; } .drow .pips3 { gap: 6px; }
+.stats { margin: 10px 0 0; padding: 8px 10px; font: 15px/19px ui-monospace, Consolas, monospace; color: var(--text-2); background: rgba(0,0,0,.35); white-space: pre; }
+.dbg .dhints { display: flex; gap: 18px; margin-top: 12px; --gs: 28; --ks: 28; }
+.dbg .dhints .hint > .ic { width: 22px; height: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .wheel.anim, .spanel.fade, .wheel .pick { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-agua" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5C9 7 5.5 10.6 5.5 14.6a6.5 6.5 0 0 0 13 0C18.5 10.6 15 7 12 2.5z"/></symbol>
+<symbol id="i-acido" viewBox="0 0 24 24"><path fill="currentColor" d="M10 3.5C7.6 7.2 4.8 10.1 4.8 13.4a5.2 5.2 0 0 0 10.4 0C15.2 10.1 12.4 7.2 10 3.5z"/><circle cx="18.5" cy="6.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="19" cy="13" r="1.5" fill="currentColor"/><circle cx="16" cy="19.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-lava" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c1.2 3.6 5.8 6 5.8 11.2A5.8 5.8 0 0 1 6.2 13.2c0-2.3 1-3.8 2.4-5.2.2 2 1 3.2 2.3 3.6C10.4 8 11 4.8 12 2z"/></symbol>
+<symbol id="i-miel" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l7.5 4.3v8.6L15 18v3.5a1.5 1.5 0 0 1-3 0V19.7l-7.5-4.3V6.8z"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M12 8V4.5M6.5 8h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5v-8A1.5 1.5 0 0 1 6.5 8z"/><circle cx="12" cy="3.5" r="1.4" fill="currentColor"/><circle cx="9.3" cy="13" r="1.3" fill="currentColor"/><circle cx="14.7" cy="13" r="1.3" fill="currentColor"/></symbol>
+<symbol id="i-dummy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M6 10h12M8 10l1 6h6l1-6M12 16v5M8 21h8"/></g></symbol>
+<symbol id="i-pip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/></symbol>
+<symbol id="i-pad" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M7 8h10a4 4 0 0 1 4 4.3l-.8 4.2a2 2 0 0 1-3.4 1L15 16H9l-1.8 1.5a2 2 0 0 1-3.4-1L3 12.3A4 4 0 0 1 7 8zM8 10.5v3M6.5 12h3"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></symbol>
+<symbol id="i-kb" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 4.5l13 7.5-13 7.5z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 6 6v1"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5l5 5 10-11"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></symbol>
+<symbol id="i-updown" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3l-5.5 6.5h11zM12 21l-5.5-6.5h11z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-tank" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path fill="currentColor" d="M6 12h12v8a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></g></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4.5v15L7 15H3z"/><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4.5v15L7 15H3z"/><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M15.5 9l5 6M20.5 9l-5 6"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path fill="currentColor" d="M9 5.5l11-2.5v12.2a3 3 0 1 1-2-2.8V7.2L11 8.8v8.4a3 3 0 1 1-2-2.8z"/></symbol>
+<symbol id="i-burst" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/></symbol>
+<symbol id="i-display" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M3.5 4.5h17a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1zM8.5 20.5h7M12 16.5v4"/></symbol>
+<symbol id="i-preset" viewBox="0 0 24 24"><path fill="currentColor" d="M3 19h4v-5H3zM10 19h4V9h-4zM17 19h4V4h-4z"/></symbol>
+<symbol id="i-plate" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" d="M3 7h18v10H3z"/><circle cx="6" cy="10" r="1.2" fill="currentColor"/><circle cx="18" cy="10" r="1.2" fill="currentColor"/><circle cx="6" cy="14" r="1.2" fill="currentColor"/><circle cx="18" cy="14" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-light" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M9 17h6M10 20.5h4M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.7.5 1.1v2h5v-2c0-.4.1-.8.5-1.1A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></g></symbol>
+<symbol id="i-res" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h5v5H3zM10 3h4v5h-4zM16 3h5v5h-5zM3 10h5v4H3zM10 10h4v4h-4zM16 10h5v4h-5zM3 16h5v5H3zM10 16h4v5h-4zM16 16h5v5h-5z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></g></symbol>
+<symbol id="i-bug" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M8 8.5h8v6a4 4 0 0 1-8 0zM9.5 8.5a2.5 2.5 0 0 1 5 0M12 10.5v8M4 11h4M16 11h4M4.5 17l3.5-1.5M19.5 17L16 15.5M5 5.5l3 2.5M19 5.5l-3 2.5"/></symbol>
+<symbol id="i-cancel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+<symbol id="i-vec" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 20L19 5M12 5h7v7"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 4v16h16M8 15l3.5-4 3 2.5L19 8"/></symbol>
+</defs></svg>
+
+<div class="chrome">
+  <span>MAQUETA ·</span>
+  <button data-go="menu">Menú principal</button>
+  <button data-go="pause">Pausa</button>
+  <button data-go="settings">Ajustes</button>
+  <button data-go="wheel">Rueda de armas</button>
+  <button data-go="debug">Debug · Sandbox</button>
+  <span class="sep"></span>
+  <span id="chromeExtra"></span>
+  <span id="devLbl">glifos: gamepad</span>
+</div>
+
+<div class="viewport"><div class="stage" id="stage">
+  <div class="scene" id="scene">
+    <div class="far"></div><div class="pipes"></div><div class="light"></div>
+    <div class="plat" style="left:0;top:700px;width:560px"></div>
+    <div class="plat" style="left:1360px;top:700px;width:560px"></div>
+    <div class="plat" style="left:700px;top:470px;width:420px"></div>
+    <div class="pool" style="left:560px;top:820px;width:800px;height:260px"></div>
+    <div class="blob lava" style="left:200px;top:684px;width:120px;height:22px"></div>
+    <div class="blob miel" style="left:330px;top:686px;width:80px;height:18px"></div>
+    <div class="blob acido" style="left:1500px;top:686px;width:90px;height:18px"></div>
+    <div class="blob agua" style="left:880px;top:454px;width:70px;height:18px"></div>
+    <div class="robot p1" style="left:430px;top:642px"><i class="head"></i><i class="torso"></i><i class="leg l"></i><i class="leg r"></i></div>
+    <div class="robot p2" style="left:1460px;top:642px"><i class="head"></i><i class="torso"></i><i class="leg l"></i><i class="leg r"></i></div>
+  </div>
+  <div id="hud"></div>
+  <div id="ui"></div>
+</div></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const ic = (n, c = "") => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
+const pad = (n) => {
+  if (n === "A" || n === "B") return `<span class="g g-face g-${n.toLowerCase()}">${n}</span>`;
+  if (n === "LB" || n === "RB") return `<span class="g g-bumper">${n}</span>`;
+  if (n === "dpad") return `<span class="g g-dpad"><i></i><i></i></span>`;
+  return `<span class="g g-stick">${n}</span>`;
+};
+const key = (k) => `<span class="k">${k}</span>`;
+const hint = (glyphs, icon) => `<span class="hint">${glyphs.join("")}${ic(icon)}</span>`;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const WEAPONS = [
+  { id: "agua", color: "var(--w-agua)" }, { id: "acido", color: "var(--w-acido)" },
+  { id: "lava", color: "var(--w-lava)" }, { id: "miel", color: "var(--w-miel)" },
+];
+const THUMBS = {
+  classic: '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect y="50" width="52" height="40" fill="#4a5068"/><rect x="108" y="50" width="52" height="40" fill="#4a5068"/><rect x="52" y="62" width="56" height="28" fill="#2f6fe0"/><rect x="52" y="60" width="56" height="3" fill="#9ad6ff"/></svg>',
+  infinite: '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect x="12" y="62" width="50" height="6" fill="#4a5068"/><rect x="74" y="46" width="50" height="6" fill="#4a5068"/><rect x="24" y="30" width="50" height="6" fill="#4a5068"/><rect x="86" y="14" width="50" height="6" fill="#4a5068"/><rect y="78" width="160" height="12" fill="#2f6fe0"/><rect y="77" width="160" height="2" fill="#9ad6ff"/><path d="M144 34l8 10h-5v16h-6V44h-5z" fill="#40dcff"/></svg>',
+  sandbox: '<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="#10131f"/><rect x="0" y="66" width="62" height="24" fill="#4a5068"/><rect x="62" y="74" width="40" height="16" fill="#2f6fe0"/><rect x="62" y="73" width="40" height="2" fill="#9ad6ff"/><rect x="102" y="58" width="58" height="32" fill="#7a6a5a"/><path d="M14 66l26-18h6v4L20 66z" fill="#4a5068"/><rect x="70" y="40" width="34" height="5" fill="#4a5068" stroke="#b4b8c8" stroke-dasharray="3 2" stroke-width="1"/><rect x="118" y="26" width="30" height="6" fill="#8fd0ff" opacity=".55"/><rect x="18" y="22" width="26" height="6" fill="#4a5068"/><rect x="24" y="12" width="10" height="10" fill="#8a6a3a"/><ellipse cx="22" cy="65" rx="10" ry="3" fill="#ff5014"/><ellipse cx="44" cy="65" rx="9" ry="3" fill="#ffc832"/><ellipse cx="122" cy="57" rx="11" ry="3" fill="#32ff32"/><ellipse cx="144" cy="57" rx="8" ry="2.5" fill="#9a9aa0"/></svg>',
+};
+const MAPS = ["classic", "infinite", "sandbox"];
+const BOTS = ["easy", "normal", "hard", "dummy"];
+const PIPS = { easy: 1, normal: 2, hard: 3 };
+const botVal = (id) => id === "dummy" ? ic("dummy", "on") : `<span class="pips3">${[1,2,3].map((n) => ic("pip", n <= PIPS[id] ? "on" : "empty")).join("")}</span>`;
+
+const GFX = [
+  { id: "materials", icon: "plate", label: "Materiales de plataformas", desc: "Chapa con óxido, hormigón y vidrio con relieve. Sin esto, las plataformas son de un solo tono.", cls: "no-materials" },
+  { id: "light", icon: "light", label: "Luz dinámica", desc: "Luces que se mueven y brillan sobre el metal.", cls: "no-light" },
+  { id: "metal", icon: "bot", label: "Robots de metal", desc: "Reflejos del metal en los robots. Sin esto, los robots se ven en un tono plano.", cls: "no-metal" },
+  { id: "refraction", icon: "agua", label: "Refracción del agua", desc: "El escenario se ve deformado detrás del agua.", cls: "no-refraction" },
+  { id: "lavaglow", icon: "lava", label: "Brillo de la lava", desc: "Halo de luz alrededor de la lava.", cls: "no-lavaglow" },
+  { id: "parallax", icon: "layers", label: "Fondo con parallax", desc: "Capas del fondo industrial que se mueven con la cámara.", cls: "no-parallax" },
+];
+const PRESETS = {
+  baja:  { materials: false, light: false, metal: false, refraction: false, lavaglow: false, parallax: false, res: "reducida" },
+  media: { materials: true, light: false, metal: true, refraction: false, lavaglow: true, parallax: true, res: "completa" },
+  alta:  { materials: true, light: true, metal: true, refraction: true, lavaglow: true, parallax: true, res: "completa" },
+};
+const PRESET_ORDER = ["baja", "media", "alta"];
+const PRESET_LABEL = { baja: "Baja", media: "Media", alta: "Alta", custom: "Personalizada" };
+
+const S = {
+  screen: "menu", origin: "menu", device: "pad", enter: true, tabChanged: true,
+  menu: { cursor: 4, map: 1, bot: 1 },
+  pause: { cursor: 0 },
+  set: { tab: 0, cursor: [0, 0], music: 100, sfx: 100, preset: "alta", gfx: { ...PRESETS.alta } },
+  dbg: { cursor: 0, god: [false, false], inf: false, bot: [0, 2], stats: true, fluid: 0, vel: false, frc: false, col: false, bots: false, ter: false },
+  wheel: { owned: [true, true, true, true], equipped: 0, empty: [false, false, false, false], dir: null, pickAt: -1 },
+};
+
+/* ---------------- Menú principal ---------------- */
+function renderMenu() {
+  const m = S.menu;
+  const row = (i, cls, inner) => `<div class="mrow ${cls}${m.cursor === i ? " focus" : ""}">${inner}</div>`;
+  const sel = (i, cls, icons, idx, len, valHtml) => row(i, cls, `<span class="ricon">${icons.map((n) => ic(n)).join("")}</span><span class="arrow l${idx === 0 ? " dim" : ""}"></span><span class="val">${valHtml}</span><span class="arrow r${idx === len - 1 ? " dim" : ""}"></span>`);
+  const hints = S.device === "kb"
+    ? [hint([key("↑"), key("↓")], "updown"), hint([key("←"), key("→")], "swap"), hint([key("Enter")], "ok")]
+    : [hint([pad("dpad")], "updown"), hint([pad("L")], "swap"), hint([pad("A")], "ok")];
+  return `<div class="veil"></div><div class="logo">WATERBOTS</div><div class="mcol">
+    ${sel(0, "m-map", ["map"], m.map, MAPS.length, `<span class="thumb">${THUMBS[MAPS[m.map]]}</span>`)}
+    ${sel(1, "m-bot", ["bot"], m.bot, BOTS.length, botVal(BOTS[m.bot]))}
+    ${row(2, "m-link", `<span class="ricon">${ic("pad")}${ic("kb")}</span>`)}
+    ${row(3, "m-link", `<span class="ricon">${ic("gear")}</span>`)}
+    ${row(4, "m-play", `<span class="ricon">${ic("play")}</span>`)}
+  </div><div class="hintbar">${hints.join("")}</div>
+  <div class="note" style="left:1340px;top:420px;width:470px">Fila nueva: Ajustes (engranaje), fila-enlace igual a Controles, 76 de alto, entre Controles y ▶. A la abre.<br><br>Mapa: tercer valor Sandbox con su miniatura (piezas desordenadas, charcos de cada material, rampa, atravesable punteada, vidrio).<br><br>Filas en chapa: radio 4 y brillo superior.</div>`;
+}
+function menuInput(a) {
+  const m = S.menu;
+  if (a.y) m.cursor = clamp(m.cursor + a.y, 0, 4);
+  if (a.x && m.cursor === 0) m.map = clamp(m.map + a.x, 0, MAPS.length - 1);
+  if (a.x && m.cursor === 1) m.bot = clamp(m.bot + a.x, 0, BOTS.length - 1);
+  if (a.ok && m.cursor === 3) go("settings", "menu");
+}
+
+/* ---------------- Pausa ---------------- */
+const PAUSE_ROWS = [["play", "Continuar"], ["pad kb", "Controles"], ["gear", "Ajustes"], ["home", "Menú"]];
+function renderPause() {
+  const hints = S.device === "kb"
+    ? [hint([key("↑"), key("↓")], "updown"), hint([key("Enter")], "ok"), hint([key("Esc")], "back")]
+    : [hint([pad("dpad")], "updown"), hint([pad("A")], "ok"), hint([pad("B")], "back")];
+  return `<div class="veil"></div><div class="pmark">${ic("pause")}</div><div class="mcol" style="top:380px">
+    ${PAUSE_ROWS.map(([icons, w], i) => `<div class="mrow m-pause${S.pause.cursor === i ? " focus" : ""}"><span class="ricon">${icons.split(" ").map((n) => ic(n)).join("")}</span><span class="word">${w}</span></div>`).join("")}
+  </div><div class="hintbar">${hints.join("")}</div>
+  <div class="note" style="left:1340px;top:420px;width:470px">Fila nueva: Ajustes, entre Controles y Menú. B en Ajustes vuelve acá con el foco en Ajustes.</div>`;
+}
+function pauseInput(a) {
+  if (a.y) S.pause.cursor = clamp(S.pause.cursor + a.y, 0, 3);
+  if (a.ok && S.pause.cursor === 2) go("settings", "pause");
+}
+
+/* ---------------- Ajustes ---------------- */
+const gfxRows = () => [{ id: "preset" }, ...GFX, { id: "res" }];
+function renderSettings() {
+  const st = S.set, tab = st.tab, cur = st.cursor[tab];
+  const tabs = `<div class="tabs">${S.device === "kb" ? key("Q") : pad("LB")}
+      <span class="seg${tab === 0 ? " on" : ""}" style="cursor:pointer" onclick="act({ tab: -1 }, 'kb')">${ic("sound")}Audio</span>
+      <span class="seg${tab === 1 ? " on" : ""}" style="cursor:pointer" onclick="act({ tab: 1 }, 'kb')">${ic("display")}Gráficos</span>
+      ${S.device === "kb" ? key("E") : pad("RB")}</div>`;
+  let body, desc, descTop;
+  if (tab === 0) {
+    const slider = (i, icon, label, v) => `<div class="mrow srow tall${cur === i ? " focus" : ""}"><span class="ricon">${ic(v === 0 ? "mute" : icon)}</span><span class="lbl">${label}</span>
+      <span class="slider"><span class="arrow l${v === 0 ? " dim" : ""}"></span><span class="track"><span class="fill" style="width:${v}%"></span><span class="ticks"></span><span class="knob" style="left:${v}%"></span></span><span class="arrow r${v === 100 ? " dim" : ""}"></span>
+      <span class="pct${v === 0 ? " zero" : ""}">${v}<small>%</small></span></span></div>`;
+    body = slider(0, "music", "Música", st.music) + slider(1, "burst", "Efectos", st.sfx);
+    desc = cur === 0 ? "La música del menú (o de la partida, desde la pausa) sigue sonando mientras se ajusta." : "Cada paso suena un golpe de prueba con el volumen nuevo.";
+    descTop = 160 + 2 * 88 + 8 + 24;
+  } else {
+    const rows = gfxRows();
+    body = rows.map((r, i) => {
+      const f = cur === i ? " focus" : "";
+      if (r.id === "preset") {
+        return `<div class="mrow srow tall${f}"><span class="ricon">${ic("preset")}</span><span class="lbl">Calidad</span><span class="presets">${[...PRESET_ORDER, "custom"].map((p) => `<span class="pill${p === "custom" ? " custom" : ""}${st.preset === p ? " cur" : ""}">${PRESET_LABEL[p]}</span>`).join("")}</span></div><div class="sdiv"></div>`;
+      }
+      if (r.id === "res") {
+        const red = st.gfx.res === "reducida";
+        return `<div class="mrow srow${f}"><span class="ricon">${ic("res")}</span><span class="lbl">Resolución de efectos</span>${red ? `<span class="warn">${ic("warn")}Menos nitidez</span>` : ""}<span class="valsel"><span class="arrow l${red ? "" : " dim"}"></span><span class="v">${red ? "Reducida" : "Completa"}</span><span class="arrow r${red ? " dim" : ""}"></span></span></div>`;
+      }
+      return `<div class="mrow srow${f}"><span class="ricon">${ic(r.icon)}</span><span class="lbl">${r.label}</span><span class="switch${st.gfx[r.id] ? " on" : ""}"></span></div>`;
+    }).join("");
+    const r = rows[cur];
+    desc = r.id === "preset" ? "Baja, Media y Alta cambian todos los efectos de abajo. Si tocás uno, queda Personalizada."
+      : r.id === "res" ? "Los efectos se calculan con menos resolución: más rápido, pero se ven más borrosos."
+      : r.desc;
+    descTop = 160 + 88 + 18 + 7 * 64 + 8 * 8 + 16;
+  }
+  const hints = S.device === "kb"
+    ? [hint([key("↑"), key("↓")], "updown"), hint([key("←"), key("→")], "swap"), hint([key("Q"), key("E")], tab ? "sound" : "display"), hint([key("Esc")], "back")]
+    : [hint([pad("dpad")], "updown"), hint([pad("L")], "swap"), hint([pad("LB"), pad("RB")], tab ? "sound" : "display"), hint([pad("B")], "back")];
+  const fade = S.tabChanged ? " fade" : "";
+  S.tabChanged = false;
+  return `<div class="veil-side"></div>${tabs}<div class="spanel${fade}">${body}</div>
+    <div class="desc" style="top:${descTop}px">${desc}</div>
+    <div class="hintbar" style="justify-content:flex-start;left:120px">${hints.join("")}</div>
+    <div class="note" style="left:1240px;top:150px;width:560px">El escenario queda visible a la derecha con un velo leve: cada cambio de Gráficos se ve al instante (probá los interruptores). Desde la pausa se ve la partida congelada.<br><br>A también alterna un interruptor o avanza Calidad. Los presets son una propuesta: los define la medición de rendimiento.</div>`;
+}
+function settingsInput(a) {
+  const st = S.set;
+  if (a.tab) { const t = clamp(st.tab + a.tab, 0, 1); S.tabChanged = t !== st.tab; st.tab = t; return; }
+  if (a.back) { go(S.origin); return; }
+  const tab = st.tab;
+  const max = tab === 0 ? 1 : gfxRows().length - 1;
+  if (a.y) { st.cursor[tab] = clamp(st.cursor[tab] + a.y, 0, max); return; }
+  const cur = st.cursor[tab];
+  if (tab === 0) {
+    if (!a.x) return;
+    const k = cur === 0 ? "music" : "sfx";
+    st[k] = clamp(st[k] + 5 * a.x, 0, 100);
+    return;
+  }
+  const r = gfxRows()[cur];
+  if (r.id === "preset") {
+    let next;
+    if (a.ok) next = PRESET_ORDER[(PRESET_ORDER.indexOf(st.preset) + 1) % 3];
+    else if (a.x && st.preset === "custom") next = a.x < 0 ? "alta" : null;
+    else if (a.x) next = PRESET_ORDER[PRESET_ORDER.indexOf(st.preset) + a.x] ?? null;
+    if (!next) return;
+    st.preset = next;
+    st.gfx = { ...PRESETS[next] };
+  } else if (r.id === "res") {
+    if (!a.x && !a.ok) return;
+    st.gfx.res = a.x ? (a.x < 0 ? "completa" : "reducida") : (st.gfx.res === "completa" ? "reducida" : "completa");
+    markCustom();
+  } else {
+    if (!a.x && !a.ok) return;
+    st.gfx[r.id] = !st.gfx[r.id];
+    markCustom();
+  }
+  applyScene();
+}
+function markCustom() {
+  const st = S.set;
+  st.preset = PRESET_ORDER.find((p) => Object.keys(PRESETS[p]).every((k) => PRESETS[p][k] === st.gfx[k])) ?? "custom";
+}
+function applyScene() {
+  const sc = $("#scene"), g = S.set.gfx;
+  GFX.forEach((r) => sc.classList.toggle(r.cls, !g[r.id]));
+  sc.classList.toggle("lowres", g.res === "reducida");
+}
+
+/* ---------------- Rueda de armas ---------------- */
+const W = { cx: 150, cy: 150, rIn: 46, rOut: 118, rSel: 132, rIcon: 82, gapDeg: 2.2, back: 124, center: [447, 668] };
+const pol = (r, deg) => { const a = deg * Math.PI / 180; return [W.cx + r * Math.sin(a), W.cy - r * Math.cos(a)]; };
+function ringPath(r0, r1, a0, a1) {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  const [x0, y0] = pol(r1, a0), [x1, y1] = pol(r1, a1), [x2, y2] = pol(r0, a1), [x3, y3] = pol(r0, a0);
+  return `M${x0} ${y0}A${r1} ${r1} 0 ${large} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${large} 0 ${x3} ${y3}Z`;
+}
+function sectorOf(dir, n) {
+  if (!dir || n <= 0) return -1;
+  const deg = (Math.atan2(dir.x, -dir.y) * 180 / Math.PI + 360 + 180 / n) % 360;
+  return Math.min(n - 1, Math.floor(deg / (360 / n)));
+}
+function wheelSVG({ player, owned, equipped, empty, fills, sel, pick }) {
+  const list = WEAPONS.map((w, i) => ({ ...w, i })).filter((w) => owned[w.i]);
+  const n = list.length, step = 360 / n;
+  const pc = player === 1 ? "var(--p1)" : "var(--p2)";
+  let s = `<circle cx="${W.cx}" cy="${W.cy}" r="${W.back}" fill="rgba(0,0,0,.35)"/>`;
+  list.forEach((w, k) => {
+    const isSel = k === sel, isEq = w.i === equipped, isEmpty = empty[w.i];
+    const c = k * step, gap = n === 1 ? 0 : W.gapDeg;
+    const a0 = n === 1 ? -179.9 : c - step / 2 + gap, a1 = n === 1 ? 179.9 : c + step / 2 - gap;
+    const ro = isSel ? W.rSel : W.rOut;
+    s += `<path class="sect${isSel ? " sel" : ""}${pick === k ? " pick" : ""}" d="${ringPath(W.rIn, ro, a0, a1)}" style="${isSel ? `fill:${isEmpty ? "#5b5f6c" : w.color}` : ""}"/>`;
+    if (isSel) s += `<path d="${ringPath(ro - 6, ro, a0, a1)}" fill="${pc}"/>`;
+    if (isEq) s += `<path d="${ringPath(W.rIn, W.rIn + 6, a0, a1)}" fill="#ffffff"/>`;
+    const [x, y] = pol(isSel ? W.rIcon + 6 : W.rIcon, c);
+    const size = isSel ? 46 : 40;
+    const color = isSel ? "var(--panel-ink)" : isEmpty ? "var(--text-3)" : w.color;
+    s += `<use href="#i-${w.id}" x="${x - size / 2}" y="${y - size / 2 - 6}" width="${size}" height="${size}" style="color:${color};opacity:${isEmpty && !isSel ? .35 : 1}"/>`;
+    const bw = 40, bh = 6, bx = x - bw / 2, by = y + size / 2 - 2;
+    s += `<rect class="tankbg" x="${bx}" y="${by}" width="${bw}" height="${bh}" style="${isSel ? "fill:rgba(0,0,0,.45);stroke:rgba(0,0,0,.6)" : ""}"/>`;
+    s += `<rect x="${bx}" y="${by}" width="${bw * fills[w.i]}" height="${bh}" fill="${isSel ? "var(--panel-ink)" : "#fff"}"/>`;
+  });
+  if (sel < 0) {
+    s += `<circle cx="${W.cx}" cy="${W.cy}" r="30" fill="none" stroke="var(--line-2)" stroke-width="2" stroke-dasharray="4 4"/>`;
+    s += `<use href="#i-cancel" x="${W.cx - 11}" y="${W.cy - 11}" width="22" height="22" style="color:var(--text-2)"/>`;
+  }
+  return `<svg class="w" viewBox="0 0 300 300">${s}</svg>`;
+}
+const wheelBox = ({ x, y, player, anim, ...rest }) =>
+  `<div class="wheel${anim ? " anim" : ""}" style="left:${x}px;top:${y}px">${wheelSVG({ player, ...rest })}<span class="wbadge badge s28 p${player}">J${player}</span></div>`;
+const ownedCount = () => S.wheel.owned.filter(Boolean).length;
+function renderWheel() {
+  const w = S.wheel;
+  const sel = sectorOf(w.dir, ownedCount());
+  const fills = [0.82, w.empty[1] ? 0 : 0.45, 0.66, 0.3];
+  const anim = S.enter;
+  const main = wheelBox({ x: W.center[0], y: W.center[1], player: 1, anim, owned: w.owned, equipped: w.equipped, empty: w.empty, fills, sel, pick: w.pickAt });
+  const j2 = wheelBox({ x: 1477, y: 668, player: 2, anim, owned: [true, true, false, true], equipped: 3, empty: [false, true, false, false], fills: [0.5, 0, 0, 0.9], sel: 1, pick: -1 });
+  const mini = (x, label, opts) => `<div style="position:absolute;left:${x}px;top:900px;width:300px;height:300px;scale:.55;transform-origin:0 0">${wheelBox({ x: 150, y: 150, ...opts })}</div><div class="note" style="left:${x}px;top:1068px;translate:0 -100%">${label}</div>`;
+  return `<div class="note" style="left:620px;top:160px;width:680px">J1 es interactiva: mouse alrededor de la rueda, flechas/WASD o stick derecho del gamepad eligen; clic, Enter o A = soltar LB (elige); Esc o stick al centro = cancelar.<br>J2 muestra: 3 armas, ácido apuntado con el tanque vacío, miel en la mano.<br>Tamaño fijo de pantalla (no escala con el zoom), centrada en el torso.</div>
+    ${main}${j2}
+    ${mini(700, "stick al centro: cancela", { player: 1, owned: [true,true,true,true], equipped: 2, empty: [false,false,false,false], fills: [1,.6,.4,.2], sel: -1 })}
+    ${mini(900, "2 armas", { player: 2, owned: [true,false,true,false], equipped: 0, empty: [false,false,false,false], fills: [1,0,.3,0], sel: 1 })}
+    ${mini(1100, "1 arma: anillo entero", { player: 1, owned: [false,false,false,true], equipped: 3, empty: [false,false,false,false], fills: [0,0,0,.7], sel: 0 })}`;
+}
+function wheelInput(a) {
+  const w = S.wheel;
+  if (a.dir !== undefined) w.dir = a.dir;
+  if (a.back) w.dir = null;
+  if (a.ok) {
+    const sel = sectorOf(w.dir, ownedCount());
+    if (sel < 0) return;
+    w.equipped = WEAPONS.map((x, i) => i).filter((i) => w.owned[i])[sel];
+    w.pickAt = sel;
+    setTimeout(() => { w.pickAt = -1; render(); }, 170);
+  }
+}
+
+/* ---------------- Debug · Sandbox ---------------- */
+const BOT_SLOT = ["none", "easy", "normal", "hard", "dummy"];
+const FLUIDS = ["metaball", "puntos", "ambos"];
+function dbgRows() {
+  const d = S.dbg;
+  const sw = (key) => ({ kind: "sw", get: () => d[key], set: () => (d[key] = !d[key]) });
+  return [
+    { sec: "Trucos", kind: "sw", icon: "bolt", label: "Modo dios", p: 1, get: () => d.god[0], set: () => (d.god[0] = !d.god[0]) },
+    { kind: "sw", icon: "bolt", label: "Modo dios", p: 2, get: () => d.god[1], set: () => (d.god[1] = !d.god[1]) },
+    { ...sw("inf"), icon: "tank", label: "Líquido infinito" },
+    { kind: "bot", icon: "bot", label: "Bot", p: 1, k: 0 },
+    { kind: "bot", icon: "bot", label: "Bot", p: 2, k: 1 },
+    { sec: "Vista", ...sw("stats"), icon: "chart", label: "Estadísticas" },
+    { kind: "fl", icon: "eye", label: "Fluidos" },
+    { ...sw("vel"), icon: "vec", label: "Velocidades" },
+    { ...sw("frc"), icon: "vec", label: "Fuerzas" },
+    { ...sw("col"), icon: "chart", label: "Columnas" },
+    { ...sw("bots"), icon: "bot", label: "Bots" },
+    { ...sw("ter"), icon: "plate", label: "Terreno" },
+  ];
+}
+function renderDebug() {
+  const d = S.dbg;
+  let html = "";
+  dbgRows().forEach((r, i) => {
+    if (r.sec) html += `${i ? "</div>" : ""}<div class="sec">${r.sec}</div><div class="rows">`;
+    const badge = r.p ? `<span class="badge s28 p${r.p}">J${r.p}</span>` : "";
+    let ctl = "";
+    if (r.kind === "sw") ctl = `<span class="switch${r.get() ? " on" : ""}"></span>`;
+    if (r.kind === "fl") ctl = `<span class="dsel"><span class="arrow l"></span><span class="v">${FLUIDS[d.fluid]}</span><span class="arrow r"></span></span>`;
+    if (r.kind === "bot") {
+      const v = BOT_SLOT[d.bot[r.k]];
+      ctl = `<span class="dsel"><span class="arrow l${d.bot[r.k] === 0 ? " dim" : ""}"></span><span class="v">${v === "none" ? `<span style="color:var(--text-3)">—</span>` : botVal(v)}</span><span class="arrow r${d.bot[r.k] === BOT_SLOT.length - 1 ? " dim" : ""}"></span></span>`;
+    }
+    html += `<div class="drow${d.cursor === i ? " focus" : ""}">${ic(r.icon)}<span class="lbl">${r.label}</span>${badge}${ctl}</div>`;
+  });
+  html += "</div>";
+  const stats = d.stats ? `<div class="stats">FPS 58.7\nfísica 6.12 ms\nfluidos 3.40 ms\nrender 4.05 ms\npartículas: agua 2140 · ácido 380 · lava 210 · miel 300\ncontactos partícula-cuerpo 412\nsubpasos CFL 2.0</div>` : "";
+  const hints = S.device === "kb"
+    ? [hint([key("↑"), key("↓")], "updown"), hint([key("←"), key("→")], "swap"), hint([key("F3")], "cancel")]
+    : [hint([pad("dpad")], "updown"), hint([pad("L")], "swap"), hint([pad("L"), `<span class="plus">+</span>`, pad("R")], "cancel")];
+  return `<div class="dbg"><div class="head">${ic("bug")}<span>Debug</span></div>${html}${stats}<div class="dhints">${hints.join("")}</div></div>
+    <div class="note" style="left:540px;top:140px;width:560px">Panel de debug restilado (antes: texto monoespaciado). La sección Trucos existe solo con ?debug=1. Modo dios y Bot van por jugador (insignia). Bot: — (sin bot) · Fácil · Normal · Difícil · Muñeco.<br>Mientras está abierto, el juego está en pausa (como hoy). B también cierra.<br>Marcador del Sandbox: sin reloj ("—").</div>`;
+}
+function debugInput(a) {
+  const d = S.dbg, rows = dbgRows();
+  if (a.y) d.cursor = clamp(d.cursor + a.y, 0, rows.length - 1);
+  const step = a.x || (a.ok ? 1 : 0);
+  if (!step) return;
+  const r = rows[d.cursor];
+  if (r.kind === "sw") r.set();
+  if (r.kind === "fl") d.fluid = (d.fluid + step + 3) % 3;
+  if (r.kind === "bot") d.bot[r.k] = clamp(d.bot[r.k] + step, 0, BOT_SLOT.length - 1);
+}
+
+/* ---------------- HUD de contexto ---------------- */
+const hudHtml = (sandbox) => `<div class="hudp p1"><span class="badge p1">J1</span><span class="bar"><b></b></span><span class="num">72</span></div>
+  <div class="hudp p2"><span class="badge p2">J2</span><span class="bar"><b></b></span><span class="num">55</span></div>
+  <div class="score"><span class="pip"></span><span class="pip"></span><span class="${sandbox ? "clock-off" : ""}">${sandbox ? "—" : "1:24"}</span><span class="pip"></span><span class="pip"></span></div>`;
+
+/* ---------------- motor de la maqueta ---------------- */
+const RENDER = { menu: renderMenu, pause: renderPause, settings: renderSettings, wheel: renderWheel, debug: renderDebug };
+const INPUT = { menu: menuInput, pause: pauseInput, settings: settingsInput, wheel: wheelInput, debug: debugInput };
+function go(screen, origin) {
+  if (origin) S.origin = origin;
+  S.screen = screen; S.enter = true; S.tabChanged = true;
+  render();
+}
+function render() {
+  $("#ui").innerHTML = RENDER[S.screen]();
+  S.enter = false;
+  $("#hud").innerHTML = ["wheel", "debug"].includes(S.screen) ? hudHtml(S.screen === "debug") : "";
+  document.querySelectorAll("[data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === S.screen));
+  $("#devLbl").textContent = "glifos: " + (S.device === "kb" ? "teclado" : "gamepad");
+  $("#chromeExtra").innerHTML = S.screen === "wheel"
+    ? `<button id="tgEmpty">ácido J1 vacío: ${S.wheel.empty[1] ? "sí" : "no"}</button> <button id="tgOwn">miel J1: ${S.wheel.owned[3] ? "sí" : "no"}</button>` : "";
+  const te = $("#tgEmpty"); if (te) te.onclick = () => { S.wheel.empty[1] = !S.wheel.empty[1]; render(); };
+  const to = $("#tgOwn"); if (to) to.onclick = () => { S.wheel.owned[3] = !S.wheel.owned[3]; render(); };
+}
+function act(a, device) {
+  if (device) S.device = device;
+  INPUT[S.screen](a);
+  render();
+}
+document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+
+const DIRS = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
+addEventListener("keydown", (e) => {
+  const k = e.key;
+  if (S.screen === "wheel" && DIRS[k]) { const [x, y] = DIRS[k]; act({ dir: { x, y } }, "kb"); e.preventDefault(); return; }
+  const a = {};
+  if (k === "ArrowUp") a.y = -1; else if (k === "ArrowDown") a.y = 1;
+  else if (k === "ArrowLeft") a.x = -1; else if (k === "ArrowRight") a.x = 1;
+  else if (k === "Enter") a.ok = true; else if (k === "Escape") a.back = true;
+  else if (k === "q" || k === "Q") a.tab = -1; else if (k === "e" || k === "E") a.tab = 1;
+  else return;
+  e.preventDefault();
+  act(a, "kb");
+});
+$("#stage").addEventListener("mousemove", (e) => {
+  if (S.screen !== "wheel") return;
+  const r = $("#stage").getBoundingClientRect(), scale = r.width / 1920;
+  const x = (e.clientX - r.left) / scale - W.center[0], y = (e.clientY - r.top) / scale - W.center[1];
+  const len = Math.hypot(x, y);
+  const dir = len < 40 || len > 260 ? null : { x: x / len, y: y / len };
+  const n = ownedCount();
+  const changed = sectorOf(S.wheel.dir, n) !== sectorOf(dir, n);
+  S.wheel.dir = dir;
+  if (changed) render();
+});
+$("#stage").addEventListener("click", () => { if (S.screen === "wheel") act({ ok: true }); });
+
+const prev = {};
+let repeatAt = 0, lastDir = "";
+function pollPads(t) {
+  const gp = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
+  if (gp) {
+    const b = (i) => !!gp.buttons[i]?.pressed;
+    const edge = (i) => { const now = b(i), was = prev[i]; prev[i] = now; return now && !was; };
+    const lx = gp.axes[0] ?? 0, ly = gp.axes[1] ?? 0;
+    const dir = b(12) || ly < -0.6 ? "u" : b(13) || ly > 0.6 ? "d" : b(14) || lx < -0.6 ? "l" : b(15) || lx > 0.6 ? "r" : "";
+    if (dir && S.screen !== "wheel" && (dir !== lastDir || t > repeatAt)) {
+      repeatAt = t + (dir !== lastDir ? 380 : 90);
+      act({ u: { y: -1 }, d: { y: 1 }, l: { x: -1 }, r: { x: 1 } }[dir], "pad");
+    }
+    lastDir = dir;
+    if (edge(0)) act({ ok: true }, "pad");
+    if (edge(1)) act({ back: true }, "pad");
+    if (edge(4)) act({ tab: -1 }, "pad");
+    if (edge(5)) act({ tab: 1 }, "pad");
+    if (S.screen === "wheel") {
+      const rx = gp.axes[2] ?? 0, ry = gp.axes[3] ?? 0, len = Math.hypot(rx, ry);
+      const d = len < 0.4 ? null : { x: rx / len, y: ry / len };
+      const n = ownedCount();
+      if (sectorOf(d, n) !== sectorOf(S.wheel.dir, n)) { S.wheel.dir = d; S.device = "pad"; render(); }
+      else S.wheel.dir = d;
+    }
+  }
+  requestAnimationFrame(pollPads);
+}
+requestAnimationFrame(pollPads);
+
+function fit() {
+  const scale = Math.min(innerWidth / 1920, (innerHeight - 40) / 1080);
+  $("#stage").style.transform = `scale(${scale})`;
+}
+addEventListener("resize", fit);
+fit(); applyScene(); render();
+</script>
+</body>
+</html>

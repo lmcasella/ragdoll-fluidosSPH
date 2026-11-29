@@ -5,6 +5,9 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ## [Unreleased]
 
+### Changed
+- La rueda de armas tiene un diseño nuevo: tamaño fijo en pantalla (no cambia con el zoom de la cámara), centrada en el robot y siempre entera en pantalla; sectores oscuros con el ícono del arma en su color y la barra del tanque debajo; el sector apuntado crece, se llena con el color del arma y lleva una franja del color del jugador; el arma en la mano lleva una franja blanca; insignia J1/J2 arriba a la izquierda y, con el stick al centro, una ✕ de cancelar (#404).
+
 ## [0.60.0] - 2026-11-28
 
 ### Added

@@ -157,6 +157,12 @@ class FakeGraphics extends FakeContainer {
         this.lineTos = 0;
         this.fills = [];
         this.strokes = [];
+        this.svgs = [];
+    }
+
+    svg(markup) {
+        this.svgs.push(markup);
+        return this;
     }
 
     clear() {

@@ -137,6 +137,13 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 | `COLOR_BYTES` | Bytes de un color RGBA en el buffer de color del motor. |
 | `tintOf` | Tinte de PIXI (`0xRRGGBB`) a partir de tres canales de 0 a 255. |
 
+### interfaceScale.js
+
+| Nombre | Qué hace |
+|---|---|
+| `INTERFACE_REFERENCE` | Resolución de referencia de las medidas de la interfaz (1920 × 1080 px). |
+| `interfaceUnit` | Px de pantalla por px de referencia: la unidad `--u` de la interfaz. |
+
 ### heap.js
 
 | Nombre | Qué hace |
