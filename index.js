@@ -642,7 +642,7 @@ function arrancarPartida() {
  * Dirección de la rueda (`wheel` o `wheelPick`), Y arriba. Con `pointer` (mouse de J1) es el mouse respecto del
  * torso en px de pantalla, y (0, 0) dentro del hueco central de la rueda, que tiene tamaño fijo en pantalla.
  */
-function direccionRueda(dir, player) {
+function wheelDirection(dir, player) {
     if (!dir.pointer) return dir;
     const pos = player.torso.GetPosition();
     camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
@@ -1002,7 +1002,7 @@ function simular(frameDt, enTitulo, realFrameDt) {
         player = players[k];
 
         if (state.wheelPick && state.wheelPick !== "cancel") {
-            const pick = direccionRueda(state.wheelPick, player);
+            const pick = wheelDirection(state.wheelPick, player);
             const id = wheelWeapon(pick.x, pick.y, player.tanks);
             if (id) player.weapon = id;
         }
@@ -1312,7 +1312,7 @@ function loop(nowMs) {
             weaponWheelView.hide(k);
             return;
         }
-        const direction = direccionRueda(wheel, player);
+        const direction = wheelDirection(wheel, player);
         const pos = player.torso.GetPosition();
         camera.toScreen(pos.get_x(), pos.get_y(), wheelScreen);
         wheelScreen.width = camera.viewW;

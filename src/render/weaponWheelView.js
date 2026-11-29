@@ -37,10 +37,9 @@ const TANK_BAR = { width: 40, height: 6, overlap: 2, borderWidth: 1 };
 /** Insignia del jugador (J1, J2), en px de referencia: lado, esquina de la caja, radio de la esquina, tamaño de letra y resolución del texto. */
 const BADGE = { side: 28, cornerOffset: 28, radius: 4, fontSize: 15, textResolution: 2 };
 
-/** Tinte `0xRRGGBB` de cada color de la interfaz que usa la rueda (tokens de `src/ui/ui.css`). */
+/** Tinte `0xRRGGBB` de cada color de la interfaz que usa la rueda (tokens de `src/ui/ui.css`); `panel` es también la tinta oscura sobre el sector apuntado. */
 const COLORS = {
     panel: tintOf(11, 12, 19),
-    panelInk: tintOf(11, 12, 19),
     lineTwo: 0xffffff,
     textTwo: tintOf(180, 184, 200),
     textThree: tintOf(115, 120, 137),
@@ -65,9 +64,6 @@ const BADGE_FONT = "Chakra Petch, Segoe UI, sans-serif";
 
 /** Grados de una vuelta, para escribir los ángulos de la rueda en grados. */
 const FULL_TURN_DEGREES = 360;
-
-/** Mitad de un ancho, alto o separación. */
-const HALF = 0.5;
 
 /** Grados a radianes. */
 function degreesToRadians(degrees) {
@@ -110,11 +106,11 @@ export class WeaponWheelView {
             node.addChild(graphics);
             const badge = new PIXI.Text({
                 text: `J${playerIndex + 1}`,
-                style: { fontFamily: BADGE_FONT, fontWeight: "700", fontSize: BADGE.fontSize, fill: COLORS.panelInk },
+                style: { fontFamily: BADGE_FONT, fontWeight: "700", fontSize: BADGE.fontSize, fill: COLORS.panel },
                 resolution: BADGE.textResolution,
             });
-            badge.anchor.set(HALF);
-            const badgeCenter = BADGE.cornerOffset + BADGE.side * HALF - WHEEL.box * HALF;
+            badge.anchor.set(0.5);
+            const badgeCenter = BADGE.cornerOffset + BADGE.side / 2 - WHEEL.box / 2;
             badge.position.set(badgeCenter, badgeCenter);
             node.addChild(badge);
             return { node, graphics, badge, glyphs: new Map() };
@@ -133,7 +129,7 @@ export class WeaponWheelView {
     show(playerIndex, screen, entries, selected) {
         const wheel = this.wheels[playerIndex];
         const unit = interfaceUnit(screen.width, screen.height);
-        const half = WHEEL.box * HALF * unit;
+        const half = WHEEL.box / 2 * unit;
         const margin = WHEEL.screenMargin * unit;
         const centerX = clamp(screen.x, margin + half, screen.width - margin - half);
         const centerY = clamp(screen.y, margin + half, screen.height - margin - half);
@@ -152,8 +148,8 @@ export class WeaponWheelView {
             const isSelected = index === selected;
             const isEmpty = entry.fill <= 0;
             const centerDegrees = index * step;
-            const startDegrees = centerDegrees - step * HALF + gap;
-            const endDegrees = centerDegrees + step * HALF - gap;
+            const startDegrees = centerDegrees - step / 2 + gap;
+            const endDegrees = centerDegrees + step / 2 - gap;
             const outerRadius = isSelected ? WHEEL.selectedRadius : WHEEL.outerRadius;
             const weaponTint = tintOf(...entry.color);
             const ring = { full: entries.length === 1, startDegrees, endDegrees };
@@ -174,15 +170,15 @@ export class WeaponWheelView {
             const anchorX = iconRadius * Math.sin(degreesToRadians(centerDegrees));
             const anchorY = -iconRadius * Math.cos(degreesToRadians(centerDegrees));
             this.placeGlyph(wheel, entry.icon, anchorX, anchorY - ICON.lift, iconSize, {
-                tint: isSelected ? COLORS.panelInk : isEmpty ? COLORS.textThree : weaponTint,
+                tint: isSelected ? COLORS.panel : isEmpty ? COLORS.textThree : weaponTint,
                 alpha: isEmpty && !isSelected ? ALPHA.emptyIcon : 1,
             });
-            this.drawTankBar(graphics, anchorX, anchorY + iconSize * HALF - TANK_BAR.overlap, entry.fill, isSelected);
+            this.drawTankBar(graphics, anchorX, anchorY + iconSize / 2 - TANK_BAR.overlap, entry.fill, isSelected);
         });
         if (selected < 0) this.drawCancel(graphics);
         graphics.roundRect(
-            BADGE.cornerOffset - WHEEL.box * HALF,
-            BADGE.cornerOffset - WHEEL.box * HALF,
+            BADGE.cornerOffset - WHEEL.box / 2,
+            BADGE.cornerOffset - WHEEL.box / 2,
             BADGE.side,
             BADGE.side,
             BADGE.radius,
@@ -239,7 +235,7 @@ export class WeaponWheelView {
         glyph.tint = tint;
         glyph.alpha = alpha;
         glyph.scale.set(size / WEAPON_GLYPH_SIDE);
-        glyph.position.set(centerX - size * HALF, centerY - size * HALF);
+        glyph.position.set(centerX - size / 2, centerY - size / 2);
     }
 
     /**
@@ -251,7 +247,7 @@ export class WeaponWheelView {
      * @param {boolean} isSelected sobre el sector apuntado la barra es más oscura y el relleno es del color de la tinta
      */
     drawTankBar(graphics, centerX, top, fill, isSelected) {
-        const left = centerX - TANK_BAR.width * HALF;
+        const left = centerX - TANK_BAR.width / 2;
         graphics.rect(left, top, TANK_BAR.width, TANK_BAR.height).fill({
             color: COLORS.black,
             alpha: isSelected ? ALPHA.tankBackSelected : ALPHA.tankBack,
@@ -263,7 +259,7 @@ export class WeaponWheelView {
         );
         graphics
             .rect(left, top, TANK_BAR.width * clampUnit(fill), TANK_BAR.height)
-            .fill({ color: isSelected ? COLORS.panelInk : COLORS.white });
+            .fill({ color: isSelected ? COLORS.panel : COLORS.white });
     }
 
     /**
@@ -276,7 +272,7 @@ export class WeaponWheelView {
             const start = dash * dashStep;
             graphics
                 .moveTo(Math.cos(start) * WHEEL.cancelRadius, Math.sin(start) * WHEEL.cancelRadius)
-                .arc(0, 0, WHEEL.cancelRadius, start, start + dashStep * HALF);
+                .arc(0, 0, WHEEL.cancelRadius, start, start + dashStep / 2);
         }
         graphics.stroke({ width: WHEEL.cancelLineWidth, color: COLORS.lineTwo, alpha: ALPHA.lineTwo });
         const reach = WHEEL.cancelCrossHalf;
