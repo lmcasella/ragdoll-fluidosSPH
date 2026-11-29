@@ -126,12 +126,13 @@ export async function loadGame(options = {}) {
     return {
         state: globalThis.game,
         handlers,
-        /** Textos que muestra el panel de debug HTML en el último frame: las etiquetas de las filas y, si se ven, las líneas de las estadísticas (vacío con el menú cerrado). */
+        /** Textos que muestra el panel de debug HTML en el último frame, leídos del DOM: la etiqueta de cada fila dibujada y, si se ven, las líneas de las estadísticas (vacío con el menú cerrado). */
         get hudTexts() {
-            const { root, rows, stats } = globalThis.game.debugPanel;
+            const { root, rowViews, stats } = globalThis.game.debugPanel;
             if (root.classList.contains("off")) return [];
+            const labelOf = (rowView) => rowView.element.children.find((child) => child.className === "lbl")?.textContent ?? "";
             const statsLines = stats.classList.contains("off") ? [] : stats.textContent.split("\n");
-            return [...rows.map((row) => row.label), ...statsLines];
+            return [...rowViews.map(labelOf), ...statsLines];
         },
         /** Trazos de la mira láser de los dos jugadores en el último frame. */
         get laserStrokes() {

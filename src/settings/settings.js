@@ -115,14 +115,14 @@ export const SETTINGS_TABS = [
                 id: "refraction",
                 icon: "agua",
                 label: "Refracción del agua",
-                description: "El escenario se ve deformado detrás del agua.",
+                description: "El escenario se ve deformado detrás del agua. Solo cambia el aspecto: no aliviana el juego.",
                 kind: ROW_KIND.SWITCH,
             },
             {
                 id: "lavaGlow",
                 icon: "lava",
                 label: "Brillo de la lava",
-                description: "Halo de luz alrededor de la lava.",
+                description: "Halo de luz alrededor de la lava. Solo cambia el aspecto: no aliviana el juego.",
                 kind: ROW_KIND.SWITCH,
             },
             {

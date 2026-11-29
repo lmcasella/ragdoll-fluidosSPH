@@ -541,8 +541,14 @@ function leaveMap() {
     disposePickups();
 }
 
-/** Arma el mapa fijo `staticData`: terreno, ítems, campo de agua y la inundación de su tabla. */
+/**
+ * Arma el mapa fijo `staticData`: terreno, ítems, campo de agua y la inundación de su tabla. Todo mapa fijo usa los límites
+ * de `LEVEL`: el campo de agua, las cajas perdidas y la aparición se arman una vez con ellos, así que otros límites fallan acá.
+ */
 function enterStaticMap() {
+    const { bounds } = staticData;
+    const sameBounds = bounds.minX === LEVEL.bounds.minX && bounds.maxX === LEVEL.bounds.maxX && bounds.minY === LEVEL.bounds.minY && bounds.maxY === LEVEL.bounds.maxY;
+    if (!sameBounds) throw new Error("un mapa fijo tiene que usar los límites de LEVEL");
     staticMap = buildLevel(world, staticData, { platforms });
     staticMap.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
     damage.killSensors = staticMap.killSensors;
@@ -776,13 +782,16 @@ function startMatch() {
  */
 function wheelDirection(direction, player) {
     if (!direction.pointer) return direction;
-    const center = wheelCenter(torsoOnScreen(player));
+    const center = wheelCenter(torsoOnScreen(player), wheelPointerCenter);
     const offsetX = direction.pointer.x - center.x;
     const offsetY = center.y - direction.pointer.y;
     return vectorLength(offsetX, offsetY) < wheelInnerRadius(camera.viewW, camera.viewH) ? { x: 0, y: 0 } : { x: offsetX, y: offsetY };
 }
 
-/** Torso de `player` en px de pantalla y tamaño de la pantalla, en el objeto de trabajo `wheelScreen` (no crea nada por frame). */
+/**
+ * Torso de `player` en px de pantalla y tamaño de la pantalla, en el objeto de trabajo `wheelScreen` (no crea nada por frame).
+ * `Camera.toScreen` usa la misma cuenta que `Camera.applyTo` sobre `world`, que es lo que compensa la rueda al dibujarse.
+ */
 function torsoOnScreen(player) {
     const torsoPosition = player.torso.GetPosition();
     camera.toScreen(torsoPosition.get_x(), torsoPosition.get_y(), wheelScreen);
@@ -1241,6 +1250,8 @@ const HEAD_RADIUS = robotRag.json.bodies.find((b) => b.id === HEAD_BODY).fixture
 const WEAPON_ICONS = { [FLUID.WATER]: "agua", [FLUID.ACID]: "acido", [FLUID.LAVA]: "lava", [FLUID.HONEY]: "miel" };
 const hudScreen = { x: 0, y: 0 };
 const wheelScreen = { x: 0, y: 0, width: 0, height: 0 };
+/** Centro de la rueda en px de pantalla para leer el mouse (objeto de trabajo, reutilizado). */
+const wheelPointerCenter = { x: 0, y: 0 };
 const hudTorso = { x: 0, y: 0 };
 const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign", settings: "settings" };
 const PAUSE_SCREEN_NAMES = { menu: "pause", controles: "help", settings: "settings" };

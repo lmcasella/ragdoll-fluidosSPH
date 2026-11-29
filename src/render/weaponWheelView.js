@@ -84,15 +84,15 @@ export function wheelInnerRadius(screenWidth, screenHeight) {
  * Centro de la rueda en px de pantalla: el torso, corrido lo justo para que la rueda entre entera en la pantalla. Lo usan el
  * dibujo y la lectura del mouse, para que el sector apuntado sea el que está bajo el cursor.
  * @param {{x: number, y: number, width: number, height: number}} screen torso en px de pantalla (Y hacia abajo) y tamaño de la pantalla, en px
- * @returns {{x: number, y: number}}
+ * @param {{x: number, y: number}} [out] objeto donde escribir el resultado, para no crear uno por frame
+ * @returns {{x: number, y: number}} `out`
  */
-export function wheelCenter(screen) {
+export function wheelCenter(screen, out = { x: 0, y: 0 }) {
     const unit = interfaceUnit(screen.width, screen.height);
     const reach = (WHEEL.box / 2 + WHEEL.screenMargin) * unit;
-    return {
-        x: clamp(screen.x, reach, screen.width - reach),
-        y: clamp(screen.y, reach, screen.height - reach),
-    };
+    out.x = clamp(screen.x, reach, screen.width - reach);
+    out.y = clamp(screen.y, reach, screen.height - reach);
+    return out;
 }
 
 /**
@@ -113,6 +113,7 @@ export class WeaponWheelView {
     constructor({ parent, world, playerTints }) {
         this.world = world;
         this.playerTints = playerTints;
+        this.center = { x: 0, y: 0 };
         this.wheels = Array.from({ length: playerTints.length }, (_unused, playerIndex) => {
             const node = new PIXI.Container();
             node.visible = false;
@@ -144,7 +145,7 @@ export class WeaponWheelView {
     show(playerIndex, screen, entries, selected) {
         const wheel = this.wheels[playerIndex];
         const unit = interfaceUnit(screen.width, screen.height);
-        const { x: centerX, y: centerY } = wheelCenter(screen);
+        const { x: centerX, y: centerY } = wheelCenter(screen, this.center);
         const zoom = this.world.scale.x;
         wheel.node.visible = true;
         wheel.node.scale.set(unit / zoom, -unit / zoom);
