@@ -250,7 +250,7 @@ test("sonidos de la partida: cuenta, ¡YA!, aviso de inundación, banda de fin d
     const game = await title({ fake });
     const { match } = game.state;
     game.state.menu.values.map = "classic";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     fake.plays.length = 0;
     game.frames(1);
     assert.deepEqual(names(fake), ["ui_play"], "empezar suena entero: el 3 no suena encima");
@@ -320,7 +320,7 @@ test("sonido del premio de etapa de Infinito", async () => {
     const fake = createFakeAudioContext();
     const game = await title({ fake });
     game.state.menu.values.map = "infinite";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.frames(200);
     assert.equal(game.state.match.state, "playing");
     fake.plays.length = 0;

@@ -77,7 +77,7 @@ test("la pantalla de controles muestra las acciones del gamepad con una palabra 
 test("la ayuda de controles no está en la partida", async () => {
     globalThis.location = { search: "" };
     const game = await loadGame({ intro: true });
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.state.match.state = "playing";
     game.frames(3);
     assert.ok(game.state.screens.root.hidden);

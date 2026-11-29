@@ -7,7 +7,7 @@ test("#239: con un solo control y el rival en Muñeco, la ronda en Clásico no t
     const game = await loadGame({ map: "classic" });
     const { menu, match } = game.state;
     menu.values.difficulty = "dummy";
-    game.state.arrancarPartida();
+    game.state.startMatch();
     match.state = "playing";
     const [, p2] = game.state.players;
     const start = p2.torso.GetPosition().get_x();

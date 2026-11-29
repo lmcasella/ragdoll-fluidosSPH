@@ -145,7 +145,7 @@ test("Premio por etapa: el primero que se apoya en la etapa 1 baja el daño a 0 
     game.frames(40);
     assert.equal(players[0].hp, 50, "no se repite en la misma ronda");
 
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.state.match.state = "playing";
     const again = bareOfStage(game, 1)[0];
     players[0].hp = 30;

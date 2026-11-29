@@ -327,7 +327,7 @@ const ayuda = new HelpScreen();
 const settingsScreen = new SettingsScreen(settings);
 const pausa = new Menu({ table: PAUSE });
 let pantalla = "menu";
-let pausaPantalla = "menu";
+let pauseScreen = "menu";
 let uiNow = 0;
 let uiDevice = "pad";
 let uiScreen = null;
@@ -337,7 +337,7 @@ let knownDevices = null;
 const pantallaActual = () => {
     if (match.state === "title") return pantalla;
     if (match.state === "matchOver") return "final";
-    if (match.state === "paused") return pausaPantalla === "menu" ? "pausa" : "pausa-controles";
+    if (match.state === "paused") return pauseScreen === "menu" ? "pausa" : "pausa-controles";
     return null;
 };
 
@@ -580,6 +580,7 @@ window.addEventListener("pointerdown", () => audio.unlock());
 function applyGraphicsSettings() {
     setFilterResolution(FILTER_RESOLUTIONS[settings.get("resolution")]);
     levelView.setMaterialDetail(settings.get("materials"));
+    crateView.setMaterialDetail(settings.get("materials"));
     scene.ragdollLayer.filters = settings.get("metal") ? [robotFilter] : [];
     waterView.setRefraction(settings.get("refraction") ? lookOf(FLUID.WATER).refraction : 0);
     fluidLayers.forEachFilter(applyLiquidEffects);
@@ -668,10 +669,10 @@ function sonarEventos(now) {
 
 /**
  * Sonido de la asignación de controles de este frame: `antes` es `ControlsScreen.view.devices` por `id` antes de
- * aplicar las intenciones y `salida` lo que devolvió `update`. Sumar, quitar y mover una ficha suenan distinto,
+ * aplicar las intenciones y `choice` lo que devolvió `update`. Sumar, quitar y mover una ficha suenan distinto,
  * y empujar contra la pared suena como lo bloqueado.
  */
-function sonarAsignacion(antes, salida) {
+function sonarAsignacion(antes, choice) {
     const ahora = asignacion.view.devices;
     let evento = null;
     for (const d of ahora) {
@@ -684,7 +685,7 @@ function sonarAsignacion(antes, salida) {
         const empujo = input.devices.some((d) => d.x && asignacion.ids.includes(d.id));
         if (empujo) evento = "denied";
     }
-    if (!evento && salida === "back") evento = "back";
+    if (!evento && choice === "back") evento = "back";
     if (evento) audio.playUi(evento, uiNow);
 }
 
@@ -758,7 +759,7 @@ function resetRound() {
  * Arranca la partida con la elección actual del menú y la asignación de controles: los jugadores sin
  * dispositivo (o los de `?bot=`) los maneja el bot con la dificultad elegida; marcador en cero y ronda nueva.
  */
-function arrancarPartida() {
+function startMatch() {
     applyMap(menu.choice.map);
     input.setAssignment(asignacion.assignment);
     seatBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
@@ -986,7 +987,7 @@ function debugTerrainRefs() {
 /** Solo para las pruebas en Node (`tests/helpers/game.js`): expone el estado del juego en `globalThis.game`. */
 if (globalThis.__TEST_HOOKS__) {
     globalThis.game = {
-        asignacion, ayuda, pausa, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, arrancarPartida,
+        asignacion, ayuda, pausa, settings, settingsScreen, screens, hud, world, platforms, breakable, players, particleSystem, water, store, stagePrizes, wallContact, damage, corrosion, emitter, match, immersion, evaporation, thermal, viscosity, buoyancy, adhesion, melee, audio, bots, input, menu, debug, debugView, debugPanel, pickupView, aimLaserView, hitEffectsView, weaponWheelView, fluidLayers, scene, levelView, waterView, camera, startMatch,
         get flood() { return flood; },
         get pickups() { return pickups; },
         get crates() { return crates; },
@@ -1007,16 +1008,16 @@ const startCualquiera = () => input.devices.some((d) => (d.kind === "keyboard" ?
  * vuelven a la pausa.
  */
 function simulatePause() {
-    if (pausaPantalla === "settings") {
-        if (updateSettingsScreen()) pausaPantalla = "menu";
+    if (pauseScreen === "settings") {
+        if (updateSettingsScreen()) pauseScreen = "menu";
         return;
     }
-    if (pausaPantalla === "controles") {
-        const pestana = ayuda.tab;
+    if (pauseScreen === "controles") {
+        const previousTab = ayuda.tab;
         if (ayuda.update(input.menu) === "back") {
-            pausaPantalla = "menu";
+            pauseScreen = "menu";
             audio.playUi("back", uiNow);
-        } else if (ayuda.tab !== pestana) audio.playUi("tab", uiNow);
+        } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
         return;
     }
     if (startCualquiera() || input.menu.back) {
@@ -1024,19 +1025,19 @@ function simulatePause() {
         sonarTransicion();
         return;
     }
-    const fila = pausa.cursor;
-    const salida = pausa.update(input.menu);
-    if (pausa.cursor !== fila) audio.playUi("focus", uiNow);
-    if (salida === "resume") match.resume();
-    else if (salida === "controls") {
+    const previousRow = pausa.cursor;
+    const choice = pausa.update(input.menu);
+    if (pausa.cursor !== previousRow) audio.playUi("focus", uiNow);
+    if (choice === "resume") match.resume();
+    else if (choice === "controls") {
         audio.playUi("confirm", uiNow);
         ayuda.open();
-        pausaPantalla = "controles";
-    } else if (salida === "settings") {
+        pauseScreen = "controles";
+    } else if (choice === "settings") {
         audio.playUi("confirm", uiNow);
         settingsScreen.open();
-        pausaPantalla = "settings";
-    } else if (salida === "quit") {
+        pauseScreen = "settings";
+    } else if (choice === "quit") {
         match.quit();
         resetRound();
         menu.reset();
@@ -1050,7 +1051,7 @@ function simulatePause() {
  * `frameDt` es el tiempo de juego del frame, topeado a `MAX_FRAME_SECONDS`; `realFrameDt` es el tiempo real, que usa el
  * recorte de partículas por rendimiento.
  */
-function simular(frameDt, enTitulo, realFrameDt) {
+function simulate(frameDt, inTitle, realFrameDt) {
     if (match.state === "paused") {
         simulatePause();
         return;
@@ -1063,43 +1064,43 @@ function simular(frameDt, enTitulo, realFrameDt) {
     raycaster.count = 0;
     if (input.padButton) audio.unlock();
 
-    if (enTitulo) {
+    if (inTitle) {
         const dispositivos = input.devices.map((d) => d.id);
         if (pantalla === "asignacion") {
             asignacion.sync(dispositivos);
             const antes = new Map(asignacion.view.devices.map((d) => [d.id, d]));
-            const salida = asignacion.update(input.devices);
-            sonarAsignacion(antes, salida);
-            if (salida === "start") {
+            const choice = asignacion.update(input.devices);
+            sonarAsignacion(antes, choice);
+            if (choice === "start") {
                 asignacion.save();
-                arrancarPartida();
-            } else if (salida === "back") pantalla = "menu";
+                startMatch();
+            } else if (choice === "back") pantalla = "menu";
         } else if (pantalla === "settings") {
             if (updateSettingsScreen()) pantalla = "menu";
         } else if (pantalla === "controles") {
-            const pestana = ayuda.tab;
+            const previousTab = ayuda.tab;
             if (ayuda.update(input.menu) === "back") {
                 pantalla = "menu";
                 audio.playUi("back", uiNow);
-            } else if (ayuda.tab !== pestana) audio.playUi("tab", uiNow);
+            } else if (ayuda.tab !== previousTab) audio.playUi("tab", uiNow);
         } else {
             const fila = menu.cursor;
             const valores = JSON.stringify(menu.choice);
-            const salida = menu.update(input.menu);
+            const choice = menu.update(input.menu);
             if (menu.cursor !== fila) audio.playUi("focus", uiNow);
             if (input.menu.x && menu.table.rows[menu.cursor].values.length) {
                 audio.playUi(JSON.stringify(menu.choice) === valores ? "denied" : "value", uiNow);
             }
-            if (salida) audio.playUi("confirm", uiNow);
-            if (salida === "controls") {
+            if (choice) audio.playUi("confirm", uiNow);
+            if (choice === "controls") {
                 ayuda.open();
                 pantalla = "controles";
-            } else if (salida === "settings") {
+            } else if (choice === "settings") {
                 settingsScreen.open();
                 pantalla = "settings";
-            } else if (salida === "play") {
+            } else if (choice === "play") {
                 asignacion.open(dispositivos);
-                if (urlBots) arrancarPartida();
+                if (urlBots) startMatch();
                 else pantalla = "asignacion";
             }
         }
@@ -1112,17 +1113,17 @@ function simular(frameDt, enTitulo, realFrameDt) {
         audio.playUi("denied", uiNow);
     }
     const entradas = [...inputs, cualquiera];
-    if (match.update(players, enTitulo ? entradas.map((e) => ({ ...e, start: false })) : entradas, frameDt) === "reset") {
+    if (match.update(players, inTitle ? entradas.map((e) => ({ ...e, start: false })) : entradas, frameDt) === "reset") {
         resetRound();
     }
-    if (!enTitulo && match.state === "title") {
+    if (!inTitle && match.state === "title") {
         menu.reset();
         pantalla = "menu";
     }
     sonarTransicion();
     if (match.state === "paused") {
         pausa.reset();
-        pausaPantalla = "menu";
+        pauseScreen = "menu";
         jumpPending.fill(false);
         controls = inputs.map(neutro);
         return;
@@ -1352,9 +1353,9 @@ function loop(nowMs) {
     const frameDt = Math.min(realFrameDt, MAX_FRAME_SECONDS);
     lastTime = nowMs;
     uiNow = nowMs / 1000;
-    const enTitulo = match.state === "title";
-    if (enTitulo && bots.size) removeBots();
-    if (!enTitulo) applyCheatBots();
+    const inTitle = match.state === "title";
+    if (inTitle && bots.size) removeBots();
+    if (!inTitle) applyCheatBots();
     applyGodMode();
     const botGame = { players, match, flood, water, pickups: pickups.points, climbing: climb !== null, offsetY: climb ? climb.offsetY : 0 };
     if (match.state !== "paused") bots.forEach((bot, k) => input.setVirtualPad(k, bot.update(botGame, simTime)));
@@ -1365,13 +1366,13 @@ function loop(nowMs) {
         uiDevice = "pad";
     }
     uiDevice = input.menu.source ?? uiDevice;
-    if (input.debug && !enTitulo) {
+    if (input.debug && !inTitle) {
         debug.toggleOpen();
         audio.playUi("pause", uiNow);
     }
     debug.update(input.menu);
     debug.begin();
-    if (!debug.open) simular(frameDt, enTitulo, realFrameDt);
+    if (!debug.open) simulate(frameDt, inTitle, realFrameDt);
     const now = simTime;
 
     const points = players.map((p) => {
@@ -1509,7 +1510,7 @@ function loop(nowMs) {
         });
     } else if (match.state === "paused") {
         screens.update({
-            screen: PAUSE_SCREEN_NAMES[pausaPantalla],
+            screen: PAUSE_SCREEN_NAMES[pauseScreen],
             device: uiDevice,
             pauseView: pausa.view,
             helpView: ayuda.view,

@@ -10,6 +10,9 @@ import { MENU } from "../src/ui/menu.js";
 const A = 0;
 const START = 9;
 const SETTLE_FRAMES = 10;
+/** Tope de frames para que termine la cuenta regresiva de la ronda (10 s a 60 fps). */
+const MAX_COUNTDOWN_FRAMES = 600;
+/** Frames de ronda tras dejar a un robot sin vida: en otro mapa la ronda ya habría terminado. */
 const ROUND_FRAMES = 120;
 /** Fracción mínima de partículas de los charcos que tiene que haber después de reiniciar, respecto de la primera ronda. */
 const REFILL_RATIO = 0.95;
@@ -41,10 +44,16 @@ test("el Sandbox se elige con gamepad, no termina la ronda y vuelve a llenar sus
     const particles = () => game.state.particleSystem.GetParticleCount();
     const firstRound = particles();
     assert.ok(firstRound > 0, "los charcos se crean");
+    const { match } = game.state;
+    for (let frame = 0; frame < MAX_COUNTDOWN_FRAMES && match.state !== "playing"; frame++) game.frames(1);
+    assert.equal(match.state, "playing", "termina la cuenta regresiva");
+    const fallen = game.state.players[1];
+    fallen.takeDamage(fallen.hp);
     game.frames(ROUND_FRAMES);
-    assert.notEqual(game.state.match.state, "roundEnd", "el Sandbox no termina la ronda");
+    assert.equal(fallen.dead, false, "con la vida en 0 queda en nocaut, no eliminado");
+    assert.equal(game.state.match.state, "playing", "el Sandbox no termina la ronda");
 
-    game.state.arrancarPartida();
+    game.state.startMatch();
     game.frames(SETTLE_FRAMES);
     assert.ok(particles() >= firstRound * REFILL_RATIO, `al reiniciar se vuelven a llenar (${particles()} de ${firstRound})`);
 });

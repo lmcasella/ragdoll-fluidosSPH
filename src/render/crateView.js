@@ -1,4 +1,4 @@
-import { createSurfaceFilter, encodeSurface, setSurfaceFilterLights, updateSurfaceFilter, updateSurfaceFilterFrame } from "./surfaceFilter.js";
+import { createSurfaceFilter, encodeSurface, setSurfaceFilterDetail, setSurfaceFilterLights, updateSurfaceFilter, updateSurfaceFilterFrame } from "./surfaceFilter.js";
 import { CRATE_STAMP, CRATE_STAMP_ICONS, drawCrateStamp } from "./crateStamps.js";
 
 /** Material con que se pintan las cajas y sus pedazos: la madera, dibujada en el marco de cada caja (`docs/design/13-arte.md` §13.2). */
@@ -73,6 +73,8 @@ export class CrateView {
         this.lightSet = null;
         this.camera = { originX: 0, originY: 0, pixelsPerMeter: 1 };
         this.frame = { centerX: 0, centerY: 0, angle: 0, offsetX: 0, offsetY: 0 };
+        this.woodFilters = [];
+        this.materialDetail = true;
         this.bodyContainer = new PIXI.Container();
         levelParent.addChild(this.bodyContainer);
         this.stampContainer = new PIXI.Container();
@@ -154,6 +156,16 @@ export class CrateView {
     }
 
     /**
+     * Enciende o apaga el detalle de la madera de las cajas y sus tablas, como el de las plataformas (docs/design/18-interfaz.md
+     * §3.13); vale también para las que se creen después.
+     * @param {boolean} detailed verdadero para el aspecto completo; falso, un solo tono
+     */
+    setMaterialDetail(detailed) {
+        this.materialDetail = detailed;
+        for (const filter of this.woodFilters) setSurfaceFilterDetail(filter, detailed);
+    }
+
+    /**
      * Gráfico de madera de `size` con su propio filtro, ya agregado a la capa del nivel.
      * @param {{width: number, height: number}} size ancho y alto, en m
      * @returns {{graphics: PIXI.Graphics, filter: PIXI.Filter}}
@@ -162,6 +174,8 @@ export class CrateView {
         const graphics = new PIXI.Graphics();
         drawWoodRectangle(graphics, size, this.pixelsPerMeter);
         const filter = createSurfaceFilter();
+        setSurfaceFilterDetail(filter, this.materialDetail);
+        this.woodFilters.push(filter);
         graphics.filters = [filter];
         this.registerOccluder(filter);
         this.bodyContainer.addChild(graphics);

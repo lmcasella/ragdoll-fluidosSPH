@@ -110,7 +110,7 @@ export async function loadGame(options = {}) {
     if (!options.intro) {
         globalThis.game.menu.values.map = options.map ?? "classic";
         globalThis.game.asignacion.assignment = { keyboard: 0, "pad:0": 0, "pad:1": 1 };
-        globalThis.game.arrancarPartida();
+        globalThis.game.startMatch();
         globalThis.game.match.state = "playing";
     }
 
