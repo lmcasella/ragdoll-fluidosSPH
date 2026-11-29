@@ -19,6 +19,7 @@ export const MENU = {
             values: [
                 { id: "classic", label: "Clásico" },
                 { id: "infinite", label: "Infinito" },
+                { id: "sandbox", label: "Sandbox" },
             ],
         },
         {

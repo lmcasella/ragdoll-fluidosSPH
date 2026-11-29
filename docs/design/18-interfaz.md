@@ -108,7 +108,7 @@ Navegación: arriba/abajo cambia de fila con repetición, izquierda/derecha camb
 
 | Fila | Alto | Ícono de fila | Valores |
 |---|---|---|---|
-| Mapa | 120 | `i-map` | Miniatura 160 × 90 del mapa (Clásico: pileta entre dos plataformas; Infinito: plataformas escalonadas con agua abajo e `i-up`). Sin nombre ni descripción |
+| Mapa | 120 | `i-map` | Miniatura 160 × 90 del mapa (Clásico: pileta entre dos plataformas; Infinito: plataformas escalonadas con agua abajo e `i-up`; Sandbox: piezas sueltas a distintas alturas, una rampa, una atravesable con borde punteado, un vidrio celeste translúcido, una caja y charcos de lava, miel, ácido, agua y piedra). Sin nombre ni descripción |
 | Bot | 88 | `i-bot` | Fácil · Normal · Difícil = 1 · 2 · 3 de 3 `i-pip` (24, separación 10, llenos `--text`, vacíos `--line-2`); Muñeco = `i-dummy` 36 |
 | Controles | 76 | `i-pad` + `i-kb` | Fila-enlace: abre 3.2 |
 | ▶ | 104 | — | Botón primario, `i-play` 48: abre 3.3 |
@@ -147,12 +147,13 @@ Pantalla propia sin título. Arriba al centro (y 60), dos pestañas de 120 × 64
   - **Tanque vacío:** el tanque queda vacío (solo el borde `--line-2`) y el ícono del arma baja a 35 % de opacidad, sin color. Sin texto.
   - **Sin arma:** `i-puno` 22 en `--text-2`, sin tanque. Sin texto.
 
-**Marcador central** (centrado, y 16, alto 56): caja `--panel` con rombos de J1 (izq.) · reloj 28 · rombos de J2 (der.). Rombo 16 girado 45°: vacío = borde blanco 28 %; ganado = lleno del color con brillo 8. Cantidad = `match.winsNeeded`; llenos = `match.wins[k]`. Sin "AL MEJOR DE 3" ni "RONDA N": los rombos dicen las dos cosas.
+**Marcador central** (centrado, y 16, alto 56): caja `--panel` con rombos de J1 (izq.) · reloj 28 · rombos de J2 (der.). Rombo 16 girado 45°: vacío = borde blanco 28 %; ganado = lleno del color con brillo 8. Cantidad = `match.winsNeeded`; llenos = `match.wins[k]`. Sin "AL MEJOR DE 3" ni "RONDA N": los rombos dicen las dos cosas. En el Sandbox no hay fin por tiempo: el reloj muestra "—" en `--text-3`.
 
 **Aviso bajo el marcador** (y 80, alto 40, centrado):
 - Clásico desde `floodStart − 10`: `i-wave` 26 + segundos que faltan (28) sobre franjas `--hazard`, en `--focus-ink`.
 - Clásico desde `floodStart`: `i-wave` 26 `--flood` latiendo (0,8 s) sobre `--panel`.
 - Infinito, desde que el agua sube: `i-wave` + `i-up` en `--flood` sobre `--panel`.
+- Sandbox: sin aviso (no hay inundación).
 
 **Premio de etapa** (Infinito): ficha centrada en y 130, alto 48, borde del ganador: insignia 36 + `i-bolt` + `i-tank` (28, `--text`). Entra en 0,24 s, se queda `stagePrize.banner` s, sale en 0,3 s.
 

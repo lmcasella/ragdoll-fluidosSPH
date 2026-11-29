@@ -187,6 +187,9 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
+.hud .score .clk.none {
+    color: var(--text-3);
+}
 .hud .warn {
     position: absolute;
     left: 50%;

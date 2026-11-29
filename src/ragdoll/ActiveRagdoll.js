@@ -167,7 +167,7 @@ export class ActiveRagdoll {
         this.hp = MAX_HP;
         /** Verdadero con el modo dios (`src/cheats/cheats.js`): `takeDamage` no resta vida y `drown` no mata. Lo fija la raíz de composición en cada frame. */
         this.invulnerable = false;
-        /** Verdadero en Infinito: la vida en 0 deja al robot en nocaut (`KNOCKOUT`) y solo el agua mata. */
+        /** Verdadero en los mapas con `knocksOut` (Infinito y Sandbox): la vida en 0 deja al robot en nocaut (`KNOCKOUT`) y solo el agua mata. */
         this.knocksOut = false;
         /** Verdadero durante el nocaut; `knockoutEnd` es el instante (s) en que se levanta. */
         this.knockedOut = false;
@@ -580,7 +580,7 @@ export class ActiveRagdoll {
         }
     }
 
-    /** Resta vida (nada con `invulnerable`); en Infinito, al llegar a 0 empieza el nocaut (más daño estando en nocaut no lo reinicia). */
+    /** Resta vida (nada con `invulnerable`); con `knocksOut`, al llegar a 0 empieza el nocaut (más daño estando en nocaut no lo reinicia). */
     takeDamage(amount, now = this.now) {
         if (this.invulnerable) return;
         this.hp -= amount;

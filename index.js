@@ -13,6 +13,8 @@ import { LevelView } from "./src/render/levelView.js";
 import { BackgroundView } from "./src/render/backgroundView.js";
 import { createLiquidFilter, updateLiquidFilter } from "./src/render/liquidFilter.js";
 import { LEVEL, buildLevel } from "./src/level/level.js";
+import { SANDBOX } from "./src/level/sandbox.js";
+import { Puddles } from "./src/level/puddles.js";
 import { OneWayPlatforms } from "./src/level/platforms.js";
 import { BreakablePlatforms } from "./src/level/breakable.js";
 import { Flood, RisingFlood, supportHeight } from "./src/water/flood.js";
@@ -209,11 +211,22 @@ const gravity = new Box2D.b2Vec2(0, -GRAVITY);
 const world = new Box2D.b2World(gravity);
 Box2D.destroy(gravity);
 const platforms = new OneWayPlatforms(world);
-let classic = buildLevel(world, LEVEL, { platforms });
+
+/** Mapas de nivel fijo (los arma `buildLevel` desde su tabla), por el `id` del menú; Infinito se genera aparte (`Climb`). */
+const STATIC_MAPS = { classic: LEVEL, sandbox: SANDBOX };
+
+let staticData = LEVEL;
+let staticMap = buildLevel(world, staticData, { platforms });
 let climb = null;
 let currentMap = "classic";
 const breakable = new BreakablePlatforms(platforms);
-classic.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+staticMap.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+
+/** Tabla del mapa en juego: la de Infinito o la del mapa fijo actual. */
+const activeMapData = () => (climb ? CLIMB : staticData);
+
+/** Datos de los sólidos del mapa en juego (`{ solids }`), para el bot y el dibujo. */
+const levelData = () => (climb ? climb.level : staticData);
 const raycaster = getRaycaster(world);
 
 /** Caja de trabajo de lowestPoint: se reutiliza para no crear objetos. */
@@ -272,7 +285,7 @@ function spawnRobot(spawn) {
         spawnOnGround(robotRag.def, spawn.x, spawn.y),
         spawn.flipX,
     );
-    robot.knocksOut = climb !== null;
+    robot.knocksOut = activeMapData().knocksOut;
     equipLoadout(robot, climb ? CLIMB.loadout : LOADOUT);
     return robot;
 }
@@ -336,7 +349,7 @@ let appliedCheatBots = players.map(() => null);
 /** Pone en el lugar `k` un bot con el preset de `difficulty`. */
 function seatBot(k, difficulty) {
     const seed = Number.isFinite(botSeed) ? botSeed + k : (Math.random() * 2 ** 32) >>> 0;
-    bots.set(k, new Bot({ k, world, config: botConfig(difficulty), seed, level: climb ? climb.level : LEVEL }));
+    bots.set(k, new Bot({ k, world, config: botConfig(difficulty), seed, level: levelData() }));
 }
 
 /** Deja en el lugar `k` el bot del truco o, si no hay, el del menú; sin ninguno, el jugador vuelve a su dispositivo. */
@@ -383,9 +396,10 @@ const wallContact = new WallContact(particleSystem, store, SHOT_SYSTEM);
 instances.push(wallContact);
 
 const damage = new DamageSystem(world, store);
-damage.killSensors = classic.killSensors;
+damage.killSensors = staticMap.killSensors;
 damage.register(players);
 const emitter = new ShotEmitter(store, damage, WEAPONS, raycaster);
+const puddles = new Puddles(store);
 const melee = new Melee(raycaster, damage);
 const match = new Match(players.length);
 let flood = new Flood(store, water, LEVEL, Number.isFinite(botSeed) ? botSeed : null);
@@ -472,7 +486,7 @@ function lowestAlive() {
 }
 
 /** Terreno de densidad del mapa en juego (`docs/design/05-escenario.md` §5.5). */
-const currentTerrain = () => (climb ? climb.terrain : classic.terrain);
+const currentTerrain = () => (climb ? climb.terrain : staticMap.terrain);
 
 const corrosion = new Corrosion({ system: particleSystem, store, terrain: currentTerrain });
 damage.bodyContactHook = (bodyPointer, index) => {
@@ -481,34 +495,51 @@ damage.bodyContactHook = (bodyPointer, index) => {
 };
 damage.impactHook = (bodyPointerA, bodyPointerB, speed) => crates.enqueueImpact(bodyPointerA, bodyPointerB, speed);
 
-/** Pasa el mundo al mapa `map` ("classic" o "infinite") si no es el actual; llamar fuera de `stepWorld`. */
-function aplicarMapa(map) {
-    if (map === currentMap) return;
+/** Desarma el mapa en juego (la inundación, el terreno, las plataformas rompibles y los ítems); llamar fuera de `stepWorld`. */
+function leaveMap() {
     flood.dispose();
-    if (map === "infinite") {
-        classic.dispose();
-        breakable.clear();
-        world.DestroyBody(classic.ground);
-        damage.killSensors.clear();
-        disposePickups();
-        buildPickups([], CLIMB);
-        water.setStart({ surface: CLIMB.flood.surface });
-        flood = new RisingFlood(water, LEVEL, CLIMB, () => climb.offsetY, lowestAlive);
-        climb = new Climb({ world, platforms, pickups, breakable });
-        damage.drownSurface = drownSurface;
-    } else {
+    if (climb) {
         climb.dispose();
         climb = null;
-        breakable.clear();
-        disposePickups();
-        classic = buildLevel(world, LEVEL, { platforms });
-        classic.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
-        damage.killSensors = classic.killSensors;
-        buildPickups(LEVEL.pickups, LEVEL);
-        water.setStart(null);
-        flood = new Flood(store, water, LEVEL, Number.isFinite(botSeed) ? botSeed : null);
-        damage.drownSurface = null;
-        camera.setBounds(LEVEL.bounds);
+    } else {
+        staticMap.dispose();
+        world.DestroyBody(staticMap.ground);
+        damage.killSensors.clear();
+    }
+    breakable.clear();
+    disposePickups();
+}
+
+/** Arma el mapa fijo `staticData`: terreno, ítems, campo de agua y la inundación de su tabla. */
+function enterStaticMap() {
+    staticMap = buildLevel(world, staticData, { platforms });
+    staticMap.breakableFixtures.forEach(({ fixture, solid }) => breakable.add(fixture, solid));
+    damage.killSensors = staticMap.killSensors;
+    buildPickups(staticData.pickups, staticData);
+    water.setLevel(staticData);
+    flood = new Flood(store, water, staticData, Number.isFinite(botSeed) ? botSeed : null);
+    damage.drownSurface = null;
+    camera.setBounds(staticData.bounds);
+}
+
+/** Arma el mapa infinito: agua que sube en todo el ancho, ítems que genera `Climb` y ahogo bajo el campo. */
+function enterInfiniteMap() {
+    buildPickups([], CLIMB);
+    water.setStart({ surface: CLIMB.flood.surface });
+    flood = new RisingFlood(water, LEVEL, CLIMB, () => climb.offsetY, lowestAlive);
+    climb = new Climb({ world, platforms, pickups, breakable });
+    damage.drownSurface = drownSurface;
+}
+
+/** Pasa el mundo al mapa `map` ("classic", "sandbox" o "infinite") si no es el actual; llamar fuera de `stepWorld`. */
+function applyMap(map) {
+    if (map === currentMap) return;
+    leaveMap();
+    if (map === "infinite") {
+        enterInfiniteMap();
+    } else {
+        staticData = STATIC_MAPS[map];
+        enterStaticMap();
     }
     currentMap = map;
     wallContact.invalidate();
@@ -620,17 +651,17 @@ function sonarDispositivos() {
 }
 
 // Nueva ronda: se destruyen robots y disparos y se vuelve a aparecer en los puntos de inicio
-function reiniciarRonda() {
+function resetRound() {
     if (climb) {
         climb.reset(mapSeed());
         bots.forEach((bot) => bot.setNav(climb.level));
     } else {
-        classic.terrain.restore();
+        staticMap.terrain.restore();
     }
     corrosion.reset();
     players.forEach((player, k) => {
         destroyRobot(player);
-        players[k] = spawnRobot(climb ? climb.spawns[k] : LEVEL.spawns[k]);
+        players[k] = spawnRobot(climb ? climb.spawns[k] : staticData.spawns[k]);
         instances[k] = players[k].rag;
         platforms.removeOwner(k);
         platforms.addOwner(k, players[k].rag.bodies.values());
@@ -653,6 +684,7 @@ function reiniciarRonda() {
     melee.reset();
     damage.resetShots();
     store.reset();
+    puddles.fill(activeMapData().puddles ?? []);
     accumulator = 0;
     firstFrame = true;
 }
@@ -662,11 +694,11 @@ function reiniciarRonda() {
  * dispositivo (o los de `?bot=`) los maneja el bot con la dificultad elegida; marcador en cero y ronda nueva.
  */
 function arrancarPartida() {
-    aplicarMapa(menu.choice.map);
+    applyMap(menu.choice.map);
     input.setAssignment(asignacion.assignment);
     ponerBots(urlBots ?? asignacion.bots, menu.choice.difficulty);
     match.begin();
-    reiniciarRonda();
+    resetRound();
 }
 
 // Dirección de mira por jugador: stick derecho (se conserva al soltarlo), si no mouse (J1,
@@ -928,7 +960,7 @@ function simularPausa() {
         pausaPantalla = "controles";
     } else if (salida === "quit") {
         match.quit();
-        reiniciarRonda();
+        resetRound();
         menu.reset();
         pantalla = "menu";
     }
@@ -998,7 +1030,7 @@ function simular(frameDt, enTitulo, realFrameDt) {
     }
     const entradas = [...inputs, cualquiera];
     if (match.update(players, enTitulo ? entradas.map((e) => ({ ...e, start: false })) : entradas, frameDt) === "reset") {
-        reiniciarRonda();
+        resetRound();
     }
     if (!enTitulo && match.state === "title") {
         menu.reset();
@@ -1120,12 +1152,12 @@ const hudTorso = { x: 0, y: 0 };
 const SCREEN_NAMES = { menu: "menu", controles: "help", asignacion: "assign" };
 
 /** Datos planos de este frame para `hud.update` (ver `src/ui/hud.js`); la altura sobre el agua usa la misma superficie con la que `damage` decide el cortocircuito. */
-function datosHud(frameDt, now) {
+function hudData(frameDt, now) {
     const infinite = climb !== null;
     const banner = stagePrizes.banner;
     return {
         dt: frameDt,
-        mode: infinite ? "infinite" : "classic",
+        mode: currentMap,
         state: match.phase,
         round: match.round,
         winsNeeded: match.winsNeeded,
@@ -1179,10 +1211,10 @@ function createBench() {
     const game = {
         startScene(setup) {
             sceneSetup = setup;
-            aplicarMapa(setup.map);
+            applyMap(setup.map);
             ponerBots(setup.bots, menu.choice.difficulty);
             match.begin();
-            reiniciarRonda();
+            resetRound();
         },
         spawn: (spawn) => particles.spawn(spawn),
         keepAlive() {
@@ -1311,8 +1343,8 @@ function loop(nowMs) {
     backgroundView.setLights(lightSet, lightScreenOrigin);
     backgroundView.update({ x: camera.x, y: camera.y, zoom: camera.zoom, viewWidth: camera.viewW, viewHeight: camera.viewH });
     const offsetY = climb ? climb.offsetY : 0;
-    levelView.update(climb ? climb.level : LEVEL, offsetY, now, scale, terrain.shape, scene.world.position);
-    collectSurfaces(players, (climb ? climb.level : LEVEL).solids, SHOT_DRAW.snapReach, offsetY);
+    levelView.update(levelData(), offsetY, now, scale, terrain.shape, scene.world.position);
+    collectSurfaces(players, levelData().solids, SHOT_DRAW.snapReach, offsetY);
     debug.mark("dibujo");
     if (debug.metaballOn) drawParticles(fluidLayers, particleSystem, SHOT_DRAW, store);
     else {
@@ -1367,7 +1399,7 @@ function loop(nowMs) {
         );
     });
 
-    hud.update(datosHud(frameDt, now));
+    hud.update(hudData(frameDt, now));
     for (const event of hud.events) if (!(cuentaMuda && event === "count")) audio.playUi(event, uiNow);
     hud.events.length = 0;
     cuentaMuda = false;

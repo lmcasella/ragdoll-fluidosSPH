@@ -105,7 +105,12 @@ test("el menú se navega con gamepad y el DOM refleja el foco y los valores", as
 
     assert.equal(menu.choice.map, "infinite");
     assert.ok(row(game, "map").val.innerHTML.includes("#40dcff"), "miniatura del mapa Infinito");
+    assert.ok(!row(game, "map").right.classes.has("dim"), "a la derecha de Infinito está el Sandbox");
+    tap(game, stick(1, 0));
+    assert.equal(menu.choice.map, "sandbox");
     assert.ok(row(game, "map").right.classes.has("dim"), "sin valor a la derecha, la flecha se apaga");
+    tap(game, stick(-1, 0));
+    assert.equal(menu.choice.map, "infinite");
     assert.ok(!row(game, "map").left.classes.has("dim"));
     tap(game, stick(-1, 0));
     assert.equal(menu.choice.map, "classic");

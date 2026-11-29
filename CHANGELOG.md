@@ -8,6 +8,8 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 ### Added
 - Trucos en el menú de debug (F3 o L3 + R3), siempre disponibles en cualquier modo y mapa: Modo dios de J1 y de J2 (no reciben daño), Líquido infinito (los tanques de los dos jugadores no se vacían) y Bot de J1 y de J2 (Fácil, Normal, Difícil o Muñeco; toma el control de ese lugar aunque tenga dispositivo y con "—" vuelve a su dispositivo) (#361).
 
+- Mapa Sandbox en el selector de mapas: una muestra de pisos de acero, hormigón y vidrio, paredes, plataformas atravesables y rompibles, ítems de cada arma y de reparación en cajas, y charcos de lava, miel, agua, ácido y piedra que arrancan en reposo. No tiene fin de ronda (el reloj muestra "—") ni agua que sube; un robot a 0 de vida queda en nocaut y se levanta como en Infinito (#361).
+
 ### Changed
 - El panel de debug tiene un diseño nuevo con las filas de los menús: sección Trucos y sección Vista (las filas de siempre), foco amarillo, interruptores y selectores, escala con el tamaño de la pantalla y barra de ayuda con los glifos del gamepad o del teclado (#361).
 - La rueda de armas tiene un diseño nuevo: tamaño fijo en pantalla (no cambia con el zoom de la cámara), centrada en el robot y siempre entera en pantalla; sectores oscuros con el ícono del arma en su color y la barra del tanque debajo; el sector apuntado crece, se llena con el color del arma y lleva una franja del color del jugador; el arma en la mano lleva una franja blanca; insignia J1/J2 arriba a la izquierda y, con el stick al centro, una ✕ de cancelar (#404).

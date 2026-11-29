@@ -44,6 +44,9 @@ const FLOATERS = 6;
 /** Escala de las posiciones del medidor de altura: el 100 % es el fondo, en % del alto. */
 const GAUGE_PERCENT = 100;
 
+/** Texto del reloj en un mapa sin fin de ronda por tiempo (Sandbox). */
+const NO_CLOCK = "—";
+
 /** `m:ss` de un tiempo en segundos (se trunca a segundos enteros). */
 export function formatClock(seconds) {
     const s = Math.max(0, Math.floor(seconds));
@@ -287,7 +290,7 @@ export class Hud {
     /**
      * Actualiza el HUD con los datos de este frame (todo plano) y deja en `events` los avisos para el sonido
      * (`count`, `go`, `flood`, `prize`, `band`); quien los consume vacía el arreglo:
-     * - `dt` s reales del frame, `mode` ("classic" | "infinite"), `state` de `Match`, `round`, `winsNeeded`, `wins`
+     * - `dt` s reales del frame, `mode` ("classic" | "infinite" | "sandbox"; este último muestra "—" en vez del reloj), `state` de `Match`, `round`, `winsNeeded`, `wins`
      *   `[J1, J2]`, `roundTime` s, `timer` s del estado de `Match`, `lock` s que faltan del bloqueo de fin de partida,
      *   `go` (recién empezó la ronda), `roundWinner` y `matchWinner` (índice o `null`), `floodStart` s,
      *   `device` ("pad" o "keyboard": qué glifos de botones mostrar);
@@ -351,7 +354,9 @@ export class Hud {
 
     updateScore(f) {
         const score = this.score;
-        text(score.clk, formatClock(f.roundTime));
+        const timeless = f.mode === "sandbox";
+        text(score.clk, timeless ? NO_CLOCK : formatClock(f.roundTime));
+        flag(score.clk, "none", timeless);
         score.pips.forEach((pips, k) => pips.update(f.wins[k], f.winsNeeded));
         const infinite = f.mode === "infinite";
         const flooding = f.state === "playing" && f.roundTime >= f.floodStart;

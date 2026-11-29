@@ -125,3 +125,13 @@ Base para que el ácido corroa las plataformas (#347), para el sombreado por mat
 - Un robot que camina o se desliza sobre la unión de dos tramos del piso no se traba ni salta, y las partículas no se frenan ahí.
 - Las pruebas de atravesables (§5.3), de apoyo, del bot y de partículas sobre plataformas siguen pasando sin cambios.
 - Rehacer a la fuerza una plataforma con un robot parado encima no lo hace caer ni lo mueve más de 1 cm, y no deja memoria nativa sin liberar.
+
+## 5.6 Mapa Sandbox (#361)
+
+Tercer mapa del selector, para probar a mano. Es una muestra de todos los componentes de nivel que existen, sin orden ni simetría: las piezas quedan donde mejor sirven para probar.
+
+- **Qué hay:** pisos firmes de acero, hormigón y vidrio; paredes; plataformas atravesables de acero, hormigón y vidrio a la altura de un salto; dos rompibles (una sobre el charco de agua); y los ítems de cada arma y de reparación, en sus cajas (§4.2). Todo se arma con las mismas tablas y sistemas que el Clásico y el Infinito.
+- **Charcos:** al empezar cada ronda hay un charco de lava, de miel, de agua, de ácido y de piedra, cada uno en su hueco del piso. Lava, miel y agua quedan separadas por tabiques bajos, para tirarse unas a otras; el ácido queda entre un piso de acero y uno de hormigón, para comparar cómo los corroe. Todos arrancan en reposo.
+- **Sin fin de ronda ni agua que persigue:** no llueve, no sube el agua y el reloj no corre. Cuando un robot llega a 0 de vida queda en nocaut y se levanta solo o con un ítem de reparación, igual que en el Infinito; la ronda nunca termina.
+- **Sin rampas:** el terreno de densidad solo tiene rectángulos, así que todavía no hay rampas.
+- **Criterios (Node):** el Sandbox carga con LiquidFun real; cada material de charco y cada arma tienen sus partículas o su ítem; hay un piso de cada material de `SURFACES` (acero, hormigón y vidrio), una atravesable, una rompible, una pared y un hueco; tras 3 s de juego los charcos siguen donde nacieron y ningún robot muere ni termina la ronda.

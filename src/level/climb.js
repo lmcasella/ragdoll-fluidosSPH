@@ -39,6 +39,7 @@ import { FLUID, refillTanks } from "../combat/weapons.js";
  * - `crates`: verdadero, cada ítem aparece dentro de una caja (`src/level/crates.js`, `docs/design/04-fluidos.md` §4.2) que cae sobre su plataforma; se libera con la geometría que queda abajo (`update`) y al empezar la ronda (`reset`);
  * - `ahead`: cuánto por encima de la cámara se genera;
  * - `loadout`: equipo inicial del mapa (el clásico usa `LOADOUT` de `src/combat/weapons.js`): sin arma ni tanques, solo melee;
+ * - `knocksOut`: verdadero, la vida en 0 deja al robot en nocaut en vez de eliminarlo (`ActiveRagdoll.knocksOut`);
  * - `stagePrize`: premio del primer robot que se apoya en una plataforma de la etapa `n ≥ 1`, una vez por etapa y por
  *   ronda: `banner` (s) que dura el cartel, `repair` (`"full"`: vida al máximo) y `refill` (todos sus tanques llenos).
  */
@@ -84,6 +85,7 @@ export const CLIMB = {
     flood: { surface: 2, start: 5, speed: 0.25, perStage: 0.04, catchUp: { gap: 6, rate: 0.5, max: 3 }, depth: 6, sinkBelow: 5 },
     ahead: 30,
     loadout: { weapon: null, weapons: [] },
+    knocksOut: true,
     stagePrize: { banner: 1.5, repair: "full", refill: true },
     breakable: { fromStage: 2, chance: 0.2, perStage: 0.1, max: 0.9, time: 3 },
 };

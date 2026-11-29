@@ -1,5 +1,6 @@
 import { FLUID, weaponById, particleFlags } from "../combat/weapons.js";
 import { BENCH } from "./benchScript.js";
+import { fillParticleGrid } from "../fluids/particleGrid.js";
 
 const COLOR_ALPHA = 255;
 
@@ -41,17 +42,15 @@ export class BenchParticles {
         const weapon = weaponById(kind);
         this.def.set_flags(particleFlags(weapon));
         this.def.set_color(this.colorOf(kind));
-        const columns = Math.max(1, Math.floor(region.width / this.spacing));
-        const left = region.centerX - ((columns - 1) * this.spacing) / 2;
-        let created = 0;
-        for (let n = 0; n < count; n++) {
-            this.position.set_x(left + (n % columns) * this.spacing);
-            this.position.set_y(region.bottomY + Math.floor(n / columns) * this.spacing);
-            this.def.set_position(this.position);
-            if (this.store.create(this.def, { kind }) < 0) break;
-            created++;
-        }
-        return created;
+        return fillParticleGrid({
+            store: this.store,
+            def: this.def,
+            position: this.position,
+            props: { kind },
+            spacing: this.spacing,
+            region,
+            count,
+        });
     }
 
     /** Libera lo nativo. */
