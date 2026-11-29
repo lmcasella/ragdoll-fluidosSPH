@@ -5,6 +5,12 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ## [Unreleased]
 
+## [0.61.1] - 2026-11-29
+
+### Fixed
+- Con Estadísticas en sí, el panel de estadísticas sigue visible al cerrar el menú de debug (F3 o L3 + R3): se ve solo el recuadro, sin título, filas ni barra de ayuda, y el juego no queda en pausa (#412).
+- Durante la caída alta la mira ya no pisa la animación: los brazos se balancean como pide el clip y el apuntado vuelve al aterrizar (#416).
+
 ## [0.61.0] - 2026-11-29
 
 ### Added
