@@ -22,6 +22,15 @@
     border-top: calc(4 * var(--u)) solid var(--text-3);
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18 * var(--u)), calc(100% - 18 * var(--u)) 100%, 0 100%);
 }
+.debug-menu.stats-only .dbg {
+    padding: 0;
+    background: none;
+    border-top: 0;
+    clip-path: none;
+}
+.debug-menu.stats-only .stats {
+    margin: 0;
+}
 .debug-menu .head {
     display: flex;
     align-items: center;
