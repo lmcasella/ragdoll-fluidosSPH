@@ -5,6 +5,9 @@ Cada merge a `main` agrega su versión acá (ver `CLAUDE.md`). La primera entrad
 
 ## [Unreleased]
 
+### Fixed
+- Con Estadísticas en sí, el panel de estadísticas sigue visible al cerrar el menú de debug (F3 o L3 + R3): se ve solo el recuadro, sin título, filas ni barra de ayuda, y el juego no queda en pausa (#412).
+
 ## [0.61.0] - 2026-11-29
 
 ### Added

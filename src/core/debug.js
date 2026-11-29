@@ -230,11 +230,17 @@ export class Debug {
 
     /**
      * Datos planos del panel de debug (`src/ui/debugPanel.js`): `cursor` (índice en `rows`), `values` (el valor de cada
-     * fila, en el mismo orden) y `statsLines` (las estadísticas si `stats` está en sí, si no `null`). `null` con el menú cerrado.
-     * @returns {{ cursor: number, values: Array<boolean|string>, statsLines: string[]|null }|null}
+     * fila, en el mismo orden), `statsLines` (las estadísticas si `stats` está en sí, si no `null`) y `open` (si el menú
+     * está abierto). `null` solo con el menú cerrado y sin estadísticas.
+     * @returns {{ open: boolean, cursor: number, values: Array<boolean|string>, statsLines: string[]|null }|null}
      */
     panelView() {
-        if (!this.open) return null;
-        return { cursor: this.cursor, values: this.rows.map((row) => this.valueOf(row)), statsLines: this.stats ? this.lines() : null };
+        if (!this.open && !this.stats) return null;
+        return {
+            open: this.open,
+            cursor: this.cursor,
+            values: this.rows.map((row) => this.valueOf(row)),
+            statsLines: this.stats ? this.lines() : null,
+        };
     }
 }

@@ -211,7 +211,7 @@ test("D1 las opciones elegidas siguen activas con el menú cerrado y sus trazos 
     game.frames(2);
     assert.ok(velocidades.moveTos >= 20, `velocidades dibuja flechas (${velocidades.moveTos})`);
     assert.equal(hasMenu(game), false);
-    assert.equal(hasStats(game), false, "las estadísticas solo se ven con el menú abierto");
+    assert.equal(hasStats(game), false, "con Estadísticas en no, el menú cerrado no muestra el recuadro");
 });
 
 test("D5 en puntos no se dibuja el metaball y los puntos van a la capa superpuesta, sin el filtro de umbral; ambos dibuja las dos cosas", async () => {
@@ -557,4 +557,12 @@ test("los trucos arrancan apagados, alternan y el bot recorre sus dificultades s
     assert.equal(cheats.botDifficulty(0), botFirst.options.at(-1).id, "se queda en la última opción");
     cheats.step(botFirst, 1, true);
     assert.equal(cheats.valueOf(botFirst), NO_BOT, "con A da la vuelta y vuelve a sin bot");
+});
+test("con Estadísticas en sí y el menú cerrado, el panel muestra solo las estadísticas", () => {
+    const debug = new Debug({ cheats: new Cheats() });
+    assert.equal(debug.panelView(), null, "menú cerrado y sin estadísticas: no hay panel");
+    debug.stats = true;
+    const view = debug.panelView();
+    assert.equal(view.open, false);
+    assert.ok(view.statsLines.length > 0, "las estadísticas se ven con el menú cerrado");
 });

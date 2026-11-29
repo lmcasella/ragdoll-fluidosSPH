@@ -38,12 +38,14 @@ export class DebugPanel {
         this.root = make(doc, "div", "ui debug-menu off", container);
         const stage = make(doc, "div", "stage", this.root);
         const panel = make(doc, "div", "dbg", stage);
-        const head = make(doc, "div", "head", panel);
+        const menuTop = make(doc, "div", "", panel);
+        const head = make(doc, "div", "head", menuTop);
         make(doc, "span", "", head).innerHTML = icon("bug");
         make(doc, "span", "", head, "Debug");
-        this.rowViews = this.buildRows(doc, panel);
+        this.rowViews = this.buildRows(doc, menuTop);
         this.stats = make(doc, "pre", "stats off", panel);
         const hintGroups = make(doc, "div", "dhints", panel);
+        this.menuParts = [menuTop, hintGroups];
         this.pad = make(doc, "div", "dhint-group", hintGroups);
         this.keyboard = make(doc, "div", "dhint-group", hintGroups);
         html(this.pad, hintsHtml(HINTS, PAD_DEVICE));
@@ -74,13 +76,16 @@ export class DebugPanel {
     }
 
     /**
-     * Muestra el panel con los datos de `Debug.panelView`, o lo oculta con `null`.
-     * @param {object|null} view `{ cursor, values, statsLines }`, o `null` con el menú cerrado
+     * Muestra el panel con los datos de `Debug.panelView`, o lo oculta con `null`. Con el menú cerrado y las estadísticas
+     * en sí, deja visible solo el recuadro de estadísticas (sin título, filas ni barra de ayuda).
+     * @param {object|null} view `{ open, cursor, values, statsLines }`, o `null` con el menú cerrado y sin estadísticas
      * @param {string} device `"keyboard"` o `"pad"`: decide qué glifos lleva la barra de ayuda
      */
     update(view, device) {
         flag(this.root, "off", view === null);
         if (view === null) return;
+        flag(this.root, "stats-only", !view.open);
+        this.menuParts.forEach((part) => flag(part, "off", !view.open));
         flag(this.pad, "off", device === KEYBOARD_DEVICE);
         flag(this.keyboard, "off", device !== KEYBOARD_DEVICE);
         this.rows.forEach((row, index) => {
