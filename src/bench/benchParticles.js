@@ -1,6 +1,6 @@
 import { FLUID, weaponById, particleFlags } from "../combat/weapons.js";
 import { BENCH } from "./benchScript.js";
-import { fillParticleGrid } from "../fluids/particleGrid.js";
+import { fillParticleGrid } from "../core/particleGrid.js";
 
 const COLOR_ALPHA = 255;
 

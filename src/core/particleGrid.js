@@ -11,7 +11,7 @@ export function gridColumns(width, spacing) {
  * Crea hasta `count` partículas en una grilla centrada en `region.centerX`, fila por fila desde `region.bottomY`, con
  * `ParticleStore.create`: dos llamadas iguales crean lo mismo. Se llama desde el loop, nunca desde un callback.
  * @param {object} options
- * @param {import("./particleStore.js").ParticleStore} options.store
+ * @param {import("../fluids/particleStore.js").ParticleStore} options.store
  * @param {object} options.def `b2ParticleDef` ya con flags y color; se le escribe la posición
  * @param {object} options.position `b2Vec2` de trabajo
  * @param {object} options.props propiedades para `store.create` (`kind`, `origin`…)

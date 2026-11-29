@@ -1,7 +1,7 @@
 import { FLUID, weaponById, particleFlags } from "../combat/weapons.js";
 import { PARTICLE } from "../fluids/particles.js";
 import { ORIGIN } from "../fluids/particleStore.js";
-import { fillParticleGrid, gridColumns } from "../fluids/particleGrid.js";
+import { fillParticleGrid, gridColumns } from "../core/particleGrid.js";
 import { THERMAL } from "../fluids/thermal.js";
 
 /**
@@ -35,6 +35,24 @@ export class Puddles {
         this.position = new Box2D.b2Vec2(0, 0);
         this.colors = new Map();
         this.props = { kind: 0, origin: ORIGIN.MAP };
+        this.pending = null;
+    }
+
+    /**
+     * Pide rellenar `puddles` después del próximo paso: al reiniciar la ronda, los slots y las partículas destruidas recién se
+     * liberan tras el siguiente `stepWorld` (`ParticleStore.afterStep`), y crear antes dejaría los charcos cortados.
+     * @param {object[]} puddles charcos del mapa (ver `fillPuddle`)
+     */
+    requestFill(puddles) {
+        this.pending = puddles;
+    }
+
+    /** Rellena los charcos pedidos con `requestFill`, si hay; se llama en el loop después de `ParticleStore.afterStep`. */
+    fillPending() {
+        if (this.pending === null) return;
+        const puddles = this.pending;
+        this.pending = null;
+        this.fill(puddles);
     }
 
     /** Color nativo del material `kind`, creado la primera vez que se pide. */

@@ -83,7 +83,7 @@ const TRIGGER = new Set(["LT", "RT"]);
 
 /**
  * Glifo de un botón del gamepad, estilo Xbox (§1): `A B X Y` círculos del color del botón, `LB RB` y `LT RT`
- * rectángulos, `L R` y `L↓` sticks, `dpad` la cruceta y `start` la píldora con ≡.
+ * rectángulos, `L R` y `L↓` sticks, `dpad` la cruceta, `start` la píldora con ≡ y `+` el signo entre dos glifos que se aprietan juntos.
  */
 export function padGlyph(name) {
     if (FACE.has(name)) return `<span class="g g-face g-${name.toLowerCase()}">${name}</span>`;
@@ -91,6 +91,7 @@ export function padGlyph(name) {
     if (TRIGGER.has(name)) return `<span class="g g-trigger">${name}</span>`;
     if (name === "dpad") return '<span class="g g-dpad"><i></i><i></i></span>';
     if (name === "start") return '<span class="g g-start">≡</span>';
+    if (name === "+") return '<span class="plus">+</span>';
     return `<span class="g g-stick">${name}</span>`;
 }
 
@@ -100,7 +101,7 @@ export function keyGlyph(label) {
     return `<span class="k${mouse ? " mouse" : ""}">${label}</span>`;
 }
 
-/** Par glifo + ícono de la barra de ayuda (`.hint`): `glyphs` ya son HTML. */
+/** Par glifo + ícono de la barra de ayuda (`.hint`): `glyphs` ya son HTML. */
 export const hint = (glyphs, iconName) => `<span class="hint">${glyphs.join("")}${icon(iconName)}</span>`;
 
 /**

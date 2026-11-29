@@ -181,3 +181,10 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `ROW_KIND` | Tipos de fila de un menú como datos: interruptor, selector o deslizador (lo usan el menú de debug, `src/cheats/cheats.js` y `src/settings/settings.js`). |
 | `stepOption` | Id de la opción que sigue a otra en un selector, con o sin vuelta en los extremos. |
+
+### particleGrid.js
+
+| Nombre | Qué hace |
+|---|---|
+| `gridColumns` | Columnas de una grilla de partículas de un ancho y una separación dados (al menos 1). |
+| `fillParticleGrid` | Crea partículas en una grilla fila por fila desde una base, con `ParticleStore.create` (lo usan los charcos del mapa y el banco de medición). |

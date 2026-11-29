@@ -4,7 +4,7 @@ import {
     STEP_SETTINGS,
 } from "./lib/ragimporter.js";
 import { ActiveRagdoll } from "./src/ragdoll/ActiveRagdoll.js";
-import { Input } from "./src/input/Input.js";
+import { Input, KEYBOARD_DEVICE } from "./src/input/Input.js";
 import { Bot, botConfig } from "./src/ai/bot.js";
 import { Menu, ControlsScreen, HelpScreen, PAUSE } from "./src/ui/menu.js";
 import { Camera } from "./src/render/camera.js";
@@ -600,10 +600,12 @@ function syncSettings() {
 
 /**
  * Un frame de la pantalla de Ajustes: aplica las intenciones del menú, lleva el cambio al audio y a las vistas y hace sonar
- * el evento (en Efectos, el golpe de prueba con el volumen nuevo). Devuelve verdadero cuando el jugador vuelve.
+ * el evento (en Efectos, el golpe de prueba con el volumen nuevo). Start de un gamepad no confirma acá (en el mapeo del
+ * menú, Start es también confirmar): cambiaría un ajuste a quien solo quería volver a jugar. Devuelve verdadero cuando el jugador vuelve.
  */
 function updateSettingsScreen() {
-    const event = settingsScreen.update(input.menu);
+    const startPressed = input.devices.some((device) => device.kind !== KEYBOARD_DEVICE && device.start);
+    const event = settingsScreen.update(startPressed ? { ...input.menu, confirm: false } : input.menu);
     syncSettings();
     const { previewSound } = settingsScreen.row;
     if (event === "value" && previewSound) audio.play(previewSound, "settings", uiNow);
@@ -747,7 +749,7 @@ function resetRound() {
     melee.reset();
     damage.resetShots();
     store.reset();
-    puddles.fill(activeMapData().puddles ?? []);
+    puddles.requestFill(activeMapData().puddles ?? []);
     accumulator = 0;
     firstFrame = true;
 }
@@ -1188,6 +1190,7 @@ function simular(frameDt, enTitulo, realFrameDt) {
         platforms.update(now);
         if (match.state === "playing") breakable.update(players, STEP_SETTINGS.dt, now);
         store.afterStep();
+        puddles.fillPending();
         buoyancy.releaseSplashes();
         debug.markEach(BENCH.physicsLap);
         immersion.step(STEP_SETTINGS.dt);

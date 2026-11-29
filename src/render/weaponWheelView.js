@@ -199,7 +199,8 @@ export class WeaponWheelView {
 
     /**
      * Dibuja un anillo (o un sector de anillo) con su relleno y, si se pide, su borde. Con una sola arma el anillo es entero:
-     * un círculo con el hueco recortado.
+     * un círculo con el hueco recortado. `cut` de PIXI v8 recorta solo la última instrucción, así que el hueco se corta del
+     * relleno antes de trazar los dos bordes.
      * @param {PIXI.Graphics} graphics
      * @param {number} innerRadius radio interno, en px de referencia
      * @param {number} outerRadius radio externo, en px de referencia
@@ -210,8 +211,11 @@ export class WeaponWheelView {
     drawRing(graphics, innerRadius, outerRadius, { full, startDegrees, endDegrees }, { fill, stroke }) {
         if (full) {
             graphics.circle(0, 0, outerRadius).fill(fill);
-            if (stroke) graphics.stroke(stroke);
             graphics.circle(0, 0, innerRadius).cut();
+            if (stroke) {
+                graphics.circle(0, 0, outerRadius).stroke(stroke);
+                graphics.circle(0, 0, innerRadius).stroke(stroke);
+            }
             return;
         }
         const start = degreesToRadians(startDegrees) - QUARTER_TURN;

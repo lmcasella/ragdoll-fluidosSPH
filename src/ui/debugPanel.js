@@ -1,29 +1,20 @@
 import { ROW_KIND } from "../core/optionRows.js";
 import { KEYBOARD_DEVICE } from "../input/Input.js";
 import { BOT_PIPS } from "./screens.js";
-import { mountIcons, icon, padGlyph, keyGlyph, hint, make, html, text, flag } from "./uikit.js";
+import { mountIcons, icon, hintsHtml, make, html, text, flag } from "./uikit.js";
 
 /** Cantidad de puntos de dificultad que dibuja una opción con `pips` (los llenos y los vacíos). */
 const PIPS_TOTAL = 3;
 
-/** Pares glifo + ícono de la barra de ayuda del panel: `pad` y `keyboard` son los glifos por dispositivo (`"+"` es un signo más entre glifos). */
+/** Pares glifo + ícono de la barra de ayuda del panel (`hintsHtml` de `uikit.js`): `pad` y `kb` son los glifos por dispositivo. */
 const HINTS = [
-    { pad: ["dpad"], keyboard: ["↑", "↓"], icon: "updown" },
-    { pad: ["L"], keyboard: ["←", "→"], icon: "swap" },
-    { pad: ["L", "+", "R"], keyboard: ["F3"], icon: "cancel" },
+    { pad: ["dpad"], kb: ["↑", "↓"], icon: "updown" },
+    { pad: ["L"], kb: ["←", "→"], icon: "swap" },
+    { pad: ["L", "+", "R"], kb: ["F3"], icon: "cancel" },
 ];
 
 /** Dispositivo de los glifos de gamepad de la barra de ayuda (el otro es `KEYBOARD_DEVICE`). */
 const PAD_DEVICE = "pad";
-
-/** HTML del glifo de gamepad `name`; `"+"` es el signo entre dos glifos. */
-const padGlyphHtml = (name) => (name === "+" ? '<span class="plus">+</span>' : padGlyph(name));
-
-/** HTML de la barra de ayuda del panel para el dispositivo `device`. */
-const hintsHtml = (device) =>
-    HINTS.map((pair) =>
-        device === KEYBOARD_DEVICE ? hint(pair.keyboard.map(keyGlyph), pair.icon) : hint(pair.pad.map(padGlyphHtml), pair.icon),
-    ).join("");
 
 /** HTML del valor de una opción de selector: sus puntos de dificultad (`BOT_PIPS`, como el menú), su ícono o su texto. */
 function optionHtml(option) {
@@ -62,8 +53,8 @@ export class DebugPanel {
         const hintGroups = make(doc, "div", "dhints", panel);
         this.pad = make(doc, "div", "dhint-group", hintGroups);
         this.keyboard = make(doc, "div", "dhint-group", hintGroups);
-        html(this.pad, hintsHtml(PAD_DEVICE));
-        html(this.keyboard, hintsHtml(KEYBOARD_DEVICE));
+        html(this.pad, hintsHtml(HINTS, PAD_DEVICE));
+        html(this.keyboard, hintsHtml(HINTS, KEYBOARD_DEVICE));
     }
 
     /** Crea el título de cada sección y la fila de cada entrada de la tabla; devuelve los elementos que cambian por frame. */
