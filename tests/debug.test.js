@@ -6,7 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadGame } from "./helpers/game.js";
-import { Debug, DEBUG_ROWS, FLUID_MODES, relativeError } from "../src/core/debug.js";
+import { Debug, DEBUG_ROWS, MENU_ROWS, FLUID_MODES, relativeError } from "../src/core/debug.js";
+import { CHEAT_ROWS, Cheats, NO_BOT } from "../src/cheats/cheats.js";
+import { KEYBOARD_DEVICE } from "../src/input/Input.js";
 import { DebugView } from "../src/render/debugView.js";
 import { DebugPanel } from "../src/ui/debugPanel.js";
 import { installFakePixi } from "./helpers/fake-pixi.js";
@@ -37,6 +39,14 @@ function tapKey(game, code) {
     game.frames(2);
     game.emit("keyup", key(code));
     game.frames(2);
+}
+
+/** Fila del menú donde empieza la sección de vista: los trucos van antes. */
+const VIEW_START = MENU_ROWS.indexOf(DEBUG_ROWS[0]);
+
+/** `count` toques de la tecla `code`. */
+function tapKeyTimes(game, code, count) {
+    for (let tap = 0; tap < count; tap++) tapKey(game, code);
 }
 
 /** Un toque del botón `button` (o de varios a la vez, si es un arreglo) del gamepad `k`. */
@@ -95,9 +105,10 @@ test("D1 las filas se recorren y cambian con teclado y con gamepad simulado, y l
     tapKey(game, "F3");
     assert.equal(debug.cursor, 0);
     tapKey(game, "ArrowUp");
-    assert.equal(debug.cursor, DEBUG_ROWS.length - 1, "arriba desde la primera fila da la vuelta");
+    assert.equal(debug.cursor, MENU_ROWS.length - 1, "arriba desde la primera fila da la vuelta");
     tapKey(game, "ArrowDown");
     assert.equal(debug.cursor, 0, "abajo desde la última fila da la vuelta");
+    tapKeyTimes(game, "ArrowDown", VIEW_START);
 
     tapKey(game, "ArrowRight");
     assert.equal(debug.stats, true);
@@ -116,7 +127,7 @@ test("D1 las filas se recorren y cambian con teclado y con gamepad simulado, y l
 
     for (const [i, id] of ["velocidades", "fuerzas", "columnas", "bots", "terreno"].entries()) {
         tapButton(game, 0, DPAD.down);
-        assert.equal(debug.cursor, 2 + i);
+        assert.equal(debug.cursor, VIEW_START + 2 + i);
         tapButton(game, 0, A);
         assert.equal(debug.layers[id], true, `A alterna ${id}`);
         tapButton(game, 0, DPAD.right);
@@ -125,7 +136,7 @@ test("D1 las filas se recorren y cambian con teclado y con gamepad simulado, y l
         assert.equal(debug.layers[id], true);
     }
     tapButton(game, 0, DPAD.up);
-    assert.equal(debug.cursor, 5);
+    assert.equal(debug.cursor, VIEW_START + 5);
     tapButton(game, 0, DPAD.down);
     tapButton(game, 0, DPAD.down);
     assert.equal(debug.cursor, 0);
@@ -189,8 +200,7 @@ test("D1 las opciones elegidas siguen activas con el menú cerrado y sus trazos 
     assert.equal(velocidades.moveTos, 0, "con la capa apagada no hay flechas");
 
     tapKey(game, "F3");
-    tapKey(game, "ArrowDown");
-    tapKey(game, "ArrowDown");
+    tapKeyTimes(game, "ArrowDown", VIEW_START + 2);
     tapKey(game, "ArrowRight");
     tapKey(game, "F3");
     assert.equal(debug.open, false);
@@ -224,7 +234,7 @@ test("D5 en puntos no se dibuja el metaball y los puntos van a la capa superpues
     assert.equal(circles(), 0, "metaball no dibuja puntos");
 
     tapKey(game, "F3");
-    tapKey(game, "ArrowDown");
+    tapKeyTimes(game, "ArrowDown", VIEW_START + 1);
     tapKey(game, "ArrowRight");
     tapKey(game, "F3");
     game.frames(2);
@@ -260,7 +270,7 @@ const SCREEN_SCALE = 40;
 function newView(debug) {
     installFakePixi();
     const view = new DebugView({ parent: new PIXI.Container(), pixelsPerMeter: PIXELS_PER_METER, debug });
-    const panel = new DebugPanel(fakeDocument(), fakeDocument().body);
+    const panel = new DebugPanel(fakeDocument(), fakeDocument().body, MENU_ROWS);
     return { view, panel };
 }
 
@@ -326,7 +336,7 @@ function frameOf(debug, { view, panel }, refs, data) {
     for (let i = 0; i < 15; i++) debug.mark("x");
     debug.frame(data);
     view.drawLayers(SCREEN_SCALE, debug.anyLayer ? refs : null);
-    panel.update(debug.panelLines());
+    panel.update(debug.panelView(), KEYBOARD_DEVICE);
 }
 
 /** Referencias de `drawPoints` del sistema de la escena de costo. */
@@ -456,10 +466,9 @@ test("D4 el menú recorre las filas con cursor cíclico y cambia valores en las 
     assert.equal(debug.cursor, 0, "cerrado no hace nada");
     debug.toggleOpen();
     debug.update({ y: -1 });
-    assert.equal(debug.cursor, DEBUG_ROWS.length - 1);
-    debug.update({ y: 1 });
-    debug.update({ y: 1 });
-    assert.equal(debug.cursor, 1);
+    assert.equal(debug.cursor, MENU_ROWS.length - 1);
+    for (let row = 0; row <= VIEW_START + 1; row++) debug.update({ y: 1 });
+    assert.equal(debug.cursor, VIEW_START + 1, "da la vuelta y llega a la fila Fluidos");
     const seen = [];
     for (let i = 0; i < 3; i++) {
         debug.update({ confirm: true });
@@ -521,4 +530,26 @@ test("D5 dibujar 1000 frames en puntos no hace crecer el heap nativo", (t) => {
     assert.equal(after, before);
     assert.equal(Box2D.HEAP8.length, size);
     wall.dispose();
+});
+test("los trucos arrancan apagados, alternan y el bot recorre sus dificultades sin dar la vuelta", () => {
+    const cheats = new Cheats();
+    const [godFirst, godSecond, infiniteLiquid, botFirst] = CHEAT_ROWS;
+    assert.equal(cheats.godMode(0), false);
+    assert.equal(cheats.infiniteLiquid, false);
+    assert.equal(cheats.botDifficulty(0), null);
+    cheats.step(godFirst, 1);
+    assert.equal(cheats.godMode(0), true);
+    assert.equal(cheats.godMode(1), false, "el modo dios es por jugador");
+    cheats.step(godSecond, -1);
+    assert.equal(cheats.godMode(1), true, "un interruptor alterna en las dos direcciones");
+    cheats.step(infiniteLiquid, 1);
+    assert.equal(cheats.infiniteLiquid, true);
+    cheats.step(botFirst, -1);
+    assert.equal(cheats.valueOf(botFirst), NO_BOT, "el selector del bot no da la vuelta");
+    for (const option of botFirst.options.slice(1)) {
+        cheats.step(botFirst, 1);
+        assert.equal(cheats.botDifficulty(0), option.id);
+    }
+    cheats.step(botFirst, 1);
+    assert.equal(cheats.botDifficulty(0), botFirst.options.at(-1).id, "se queda en la última opción");
 });

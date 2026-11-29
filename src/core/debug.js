@@ -1,5 +1,8 @@
+import { CHEAT_ROWS, Cheats } from "../cheats/cheats.js";
+import { ROW_KIND, stepOption } from "./optionRows.js";
+
 /**
- * Monitor de física (#29, docs/design/14-agua.md §14.12 y §14.17). Módulo hoja: no importa ningún sistema del juego;
+ * Monitor de física y menú de debug con los trucos (#29, docs/design/14-agua.md §14.12 y §14.17). Módulo hoja: no importa ningún sistema del juego;
  * `index.js` le pasa datos planos una vez por frame. Solo lleva el estado y los textos del panel: las capas del mundo las
  * dibuja `src/render/debugView.js` y el panel es HTML (`src/ui/debugPanel.js`).
  *
@@ -25,19 +28,34 @@ export const DEBUG = {
  */
 export const FLUID_MODES = ["metaball", "puntos", "ambos"];
 
+/** Título de la sección de vista del menú de debug. */
+const VIEW_SECTION = "Vista";
+
 /**
- * Filas del menú de debug, en orden: `id` (clave del estado), `label` y, si no es sí/no, sus `options`. Desde la tercera
- * son capas: las cuatro de vectores y la del terreno de densidad (`docs/design/05-escenario.md` §5.5).
+ * Filas de la sección de vista del menú de debug, en orden: `id` (clave del estado), `label`, `icon` y `kind` (interruptor o
+ * selector con sus `options`; "Fluidos" da la vuelta en los extremos, `wrap`). Desde la tercera son capas: las cuatro de
+ * vectores y la del terreno de densidad (`docs/design/05-escenario.md` §5.5).
  */
 export const DEBUG_ROWS = [
-    { id: "stats", label: "Estadísticas" },
-    { id: "fluidos", label: "Fluidos", options: FLUID_MODES },
-    { id: "velocidades", label: "Velocidades" },
-    { id: "fuerzas", label: "Fuerzas" },
-    { id: "columnas", label: "Columnas" },
-    { id: "bots", label: "Bots" },
-    { id: "terreno", label: "Terreno" },
+    { section: VIEW_SECTION, id: "stats", label: "Estadísticas", icon: "chart", kind: ROW_KIND.SWITCH },
+    {
+        section: VIEW_SECTION,
+        id: "fluidos",
+        label: "Fluidos",
+        icon: "eye",
+        kind: ROW_KIND.SELECT,
+        options: FLUID_MODES.map((mode) => ({ id: mode, label: mode })),
+        wrap: true,
+    },
+    { section: VIEW_SECTION, id: "velocidades", label: "Velocidades", icon: "vec", kind: ROW_KIND.SWITCH },
+    { section: VIEW_SECTION, id: "fuerzas", label: "Fuerzas", icon: "vec", kind: ROW_KIND.SWITCH },
+    { section: VIEW_SECTION, id: "columnas", label: "Columnas", icon: "chart", kind: ROW_KIND.SWITCH },
+    { section: VIEW_SECTION, id: "bots", label: "Bots", icon: "bot", kind: ROW_KIND.SWITCH },
+    { section: VIEW_SECTION, id: "terreno", label: "Terreno", icon: "plate", kind: ROW_KIND.SWITCH },
 ];
+
+/** Todas las filas del menú de debug en el orden en que se recorren: primero los trucos y después la vista. */
+export const MENU_ROWS = [...CHEAT_ROWS, ...DEBUG_ROWS];
 
 /**
  * Error relativo `|medido − referencia| / |referencia|`. Es la fórmula de la deriva de volumen del test W1 (`tests/slow/shallow-water.test.js`) y
@@ -53,12 +71,14 @@ const point = (position) => (position ? `${fixed(position.x, 1)}, ${fixed(positi
 /**
  * Estado del monitor: el menú de debug (`open`, fila `cursor`) y sus opciones: `stats` (panel de estadísticas, que se
  * dibuja solo con el menú abierto), `fluidMode` y `layers` (vectores y terreno en metros con la cámara, siempre que estén en sí).
+ * `cheats` es el estado de los trucos (`Cheats`), que el menú cambia y el juego consulta.
  * Mide con `mark` solo con `stats` en sí; con todo apagado cada método sale en la primera línea.
  */
 export class Debug {
-    constructor({ alpha = DEBUG.alpha, now = () => performance.now() } = {}) {
+    constructor({ alpha = DEBUG.alpha, now = () => performance.now(), cheats = new Cheats() } = {}) {
         this.alpha = alpha;
         this.now = now;
+        this.cheats = cheats;
         this.open = false;
         this.cursor = 0;
         this.stats = false;
@@ -93,30 +113,35 @@ export class Debug {
         this.open = !this.open;
     }
 
-    /** Valor de la fila `id` como texto: `sí`, `no` o el modo de fluidos. */
-    valueOf(id) {
-        if (id === "fluidos") return this.fluidMode;
-        return (id === "stats" ? this.stats : this.layers[id]) ? "sí" : "no";
+    /** Valor de una fila de `MENU_ROWS`: un booleano (interruptor) o el id de la opción elegida (selector). */
+    valueOf(row) {
+        if (CHEAT_ROWS.includes(row)) return this.cheats.valueOf(row);
+        if (row.id === "fluidos") return this.fluidMode;
+        return row.id === "stats" ? this.stats : this.layers[row.id];
+    }
+
+    /** Cambia el valor de una fila de la vista un lugar hacia `direction` (+1 o -1). */
+    stepViewRow(row, direction) {
+        if (row.id === "fluidos") this.fluidMode = stepOption(row.options, this.fluidMode, direction, row.wrap);
+        else if (row.id === "stats") this.stats = !this.stats;
+        else this.layers[row.id] = !this.layers[row.id];
     }
 
     /**
      * Aplica las intenciones de `Input.menu` con el menú abierto: `y` mueve la fila (cíclico), `x` cambia su valor (los
-     * sí/no alternan y "Fluidos" recorre `FLUID_MODES` en esa dirección), `confirm` lo cambia hacia adelante y `back`
-     * cierra.
+     * interruptores alternan y los selectores recorren sus opciones en esa dirección), `confirm` lo cambia hacia adelante
+     * y `back` cierra.
      */
     update({ x = 0, y = 0, confirm = false, back = false }) {
         if (!this.open) return;
         if (back) this.open = false;
-        const rows = DEBUG_ROWS.length;
+        const rows = MENU_ROWS.length;
         if (y) this.cursor = (this.cursor + y + rows) % rows;
         const step = x || (confirm ? 1 : 0);
         if (!step) return;
-        const id = DEBUG_ROWS[this.cursor].id;
-        if (id === "fluidos") {
-            const modes = FLUID_MODES.length;
-            this.fluidMode = FLUID_MODES[(FLUID_MODES.indexOf(this.fluidMode) + step + modes) % modes];
-        } else if (id === "stats") this.stats = !this.stats;
-        else this.layers[id] = !this.layers[id];
+        const row = MENU_ROWS[this.cursor];
+        if (CHEAT_ROWS.includes(row)) this.cheats.step(row, step);
+        else this.stepViewRow(row, step);
     }
 
     /** Empieza a medir un frame: `laps` queda en cero y `stepLaps` vacío. */
@@ -176,11 +201,6 @@ export class Debug {
         this.smooth(avg, "drift", relativeError(data.volume.total, this.volume0));
     }
 
-    /** Líneas del menú: una por fila de `DEBUG_ROWS`, con el cursor en la elegida. */
-    menuLines() {
-        return DEBUG_ROWS.map((row, index) => `${index === this.cursor ? "▶" : " "} ${row.label}: ${this.valueOf(row.id)}`);
-    }
-
     /** Líneas de texto de las estadísticas con los valores promediados. */
     lines() {
         const avg = this.avg;
@@ -206,11 +226,12 @@ export class Debug {
     }
 
     /**
-     * Líneas del panel de debug: el menú y, debajo, las estadísticas si `stats` está en sí. `null` con el menú cerrado.
-     * @returns {string[]|null}
+     * Datos planos del panel de debug (`src/ui/debugPanel.js`): `cursor` (índice en `MENU_ROWS`), `values` (el valor de cada
+     * fila, en el mismo orden) y `statsLines` (las estadísticas si `stats` está en sí, si no `null`). `null` con el menú cerrado.
+     * @returns {{ cursor: number, values: Array<boolean|string>, statsLines: string[]|null }|null}
      */
-    panelLines() {
+    panelView() {
         if (!this.open) return null;
-        return this.stats ? [...this.menuLines(), "", ...this.lines()] : this.menuLines();
+        return { cursor: this.cursor, values: MENU_ROWS.map((row) => this.valueOf(row)), statsLines: this.stats ? this.lines() : null };
     }
 }

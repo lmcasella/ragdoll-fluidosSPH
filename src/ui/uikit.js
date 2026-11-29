@@ -41,7 +41,23 @@ ${WEAPON_SYMBOLS}
 <symbol id="i-hold" viewBox="0 0 24 24"><path ${STROKE} d="M3.6 10A9 9 0 0 1 20.4 10M12 2.5V4"/></symbol>
 <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
 <symbol id="i-tank" viewBox="0 0 24 24"><path ${STROKE} d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path fill="currentColor" d="M6 12h12v8a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-plate" viewBox="0 0 24 24"><path ${STROKE} d="M3 7h18v10H3z"/><circle cx="6" cy="10" r="1.2" fill="currentColor"/><circle cx="18" cy="10" r="1.2" fill="currentColor"/><circle cx="6" cy="14" r="1.2" fill="currentColor"/><circle cx="18" cy="14" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-bug" viewBox="0 0 24 24"><path ${STROKE} d="M8 8.5h8v6a4 4 0 0 1-8 0zM9.5 8.5a2.5 2.5 0 0 1 5 0M12 10.5v8M4 11h4M16 11h4M4.5 17l3.5-1.5M19.5 17L16 15.5M5 5.5l3 2.5M19 5.5l-3 2.5"/></symbol>
+<symbol id="i-cancel" viewBox="0 0 24 24"><path ${STROKE} d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><g ${STROKE}><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+<symbol id="i-vec" viewBox="0 0 24 24"><path ${STROKE} d="M4 20L19 5M12 5h7v7"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path ${STROKE} d="M4 4v16h16M8 15l3.5-4 3 2.5L19 8"/></symbol>
 </defs></svg>`;
+
+/**
+ * Inyecta el sprite `ICONS` en `parent` una sola vez por documento: lo llaman todas las capas de interfaz y solo la primera
+ * lo crea, así no hay ids repetidos. `parent` tiene que ser un elemento que no se oculte (no una capa `.ui.off`).
+ */
+export function mountIcons(doc, parent) {
+    if (doc.$iconsMounted) return;
+    doc.$iconsMounted = true;
+    make(doc, "div", "", parent).innerHTML = ICONS;
+}
 
 /** SVG de un ícono del sprite (`i-<name>`), con `extra` clases opcionales. */
 export const icon = (name, extra = "") => `<svg class="ic ic-${name}${extra ? ` ${extra}` : ""}"><use href="#i-${name}"/></svg>`;

@@ -1,4 +1,4 @@
-import { ICONS, WEAPON_ICONS, icon, padGlyph, keyGlyph, make, text, html, style, custom, klass, flag, restart, pct } from "./uikit.js";
+import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, make, text, html, style, custom, klass, flag, restart, pct } from "./uikit.js";
 import { clamp } from "../core/math/scalar.js";
 import { piecewiseLinear } from "../core/math/numeric.js";
 
@@ -117,8 +117,7 @@ export class Hud {
         this.doc = doc;
         this.root = make(doc, "div", "ui hud off", container);
         this.stage = make(doc, "div", "stage", this.root);
-        const sprite = make(doc, "div", "", this.stage);
-        sprite.innerHTML = ICONS;
+        mountIcons(doc, container);
 
         this.events = [];
         this.panels = [0, 1].map((k) => this.buildPanel(k));

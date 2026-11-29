@@ -25,7 +25,8 @@ import { Thermal, THERMAL } from "./src/fluids/thermal.js";
 import { Viscosity } from "./src/fluids/viscosity.js";
 import { Adhesion } from "./src/fluids/adhesion.js";
 import { Buoyancy } from "./src/water/buoyancy.js";
-import { Debug } from "./src/core/debug.js";
+import { Debug, MENU_ROWS } from "./src/core/debug.js";
+import { Cheats } from "./src/cheats/cheats.js";
 import { consumeFixedSteps, MAX_STEPS_PER_FRAME } from "./src/core/fixedStep.js";
 import { MATERIALS } from "./src/fluids/materials.js";
 import { Match, GO_TIME } from "./src/match/round.js";
@@ -52,6 +53,7 @@ import {
     cycleWeapon,
     equipLoadout,
     LOADOUT,
+    refillTanks,
     wheelSector,
     wheelWeapon,
 } from "./src/combat/weapons.js";
@@ -167,7 +169,7 @@ const robotTextures = await loadRobotTextures();
 
 const gameContainer = document.getElementById("gameContainer");
 const scene = await createScene({ container: gameContainer, width: window.innerWidth, height: window.innerHeight });
-const debugPanel = new DebugPanel(document, gameContainer);
+const debugPanel = new DebugPanel(document, gameContainer, MENU_ROWS);
 const fluidLayers = new FluidLayers({
     renderer: scene.application.renderer,
     parent: scene.fluidParent,
@@ -283,6 +285,7 @@ let inputs = input.poll();
 let controls = inputs;
 const jumpPending = players.map(() => false);
 const bots = new Map();
+const cheats = new Cheats();
 /** Verdadero con `?bench=1`: el modo de medición (`src/bench/`) corre solo una serie de escenas; sin él no se crea nada. */
 const benchMode = new URLSearchParams(globalThis.location?.search ?? "").get("bench") === "1";
 const botParam = new URLSearchParams(globalThis.location?.search ?? "").get("bot");
@@ -324,14 +327,45 @@ function quitarBots() {
 /** Semilla de los bots: `?seed=N` en la URL la fija para reproducir una partida; si no, es aleatoria. El modo de medición usa `BENCH.seed`. */
 const botSeed = benchMode ? BENCH.seed : Number.parseInt(new URLSearchParams(globalThis.location?.search ?? "").get("seed") ?? "", 10);
 
-/** Deja un bot en cada jugador de `ks`, con el preset de su dificultad. */
+/** Lugares de bot que eligió el menú: `ks` son los jugadores y `difficulty` el preset de todos ellos. */
+let menuBotSeats = { ks: [], difficulty: null };
+
+/** Dificultad de truco de cada jugador (`cheats.botDifficulty`) que ya está aplicada a `bots`. */
+let appliedCheatBots = players.map(() => null);
+
+/** Pone en el lugar `k` un bot con el preset de `difficulty`. */
+function seatBot(k, difficulty) {
+    const seed = Number.isFinite(botSeed) ? botSeed + k : (Math.random() * 2 ** 32) >>> 0;
+    bots.set(k, new Bot({ k, world, config: botConfig(difficulty), seed, level: climb ? climb.level : LEVEL }));
+}
+
+/** Deja en el lugar `k` el bot del truco o, si no hay, el del menú; sin ninguno, el jugador vuelve a su dispositivo. */
+function seatPlayerBot(k) {
+    const difficulty = cheats.botDifficulty(k) ?? (menuBotSeats.ks.includes(k) ? menuBotSeats.difficulty : null);
+    if (difficulty === null) {
+        bots.delete(k);
+        input.setVirtualPad(k, null);
+        return;
+    }
+    seatBot(k, difficulty);
+}
+
+/** Deja un bot en cada jugador de `ks`, con el preset de su dificultad, y encima los bots de los trucos. */
 function ponerBots(ks, difficulty) {
     quitarBots();
-    const config = botConfig(difficulty);
-    for (const k of ks) {
-        const seed = Number.isFinite(botSeed) ? botSeed + k : (Math.random() * 2 ** 32) >>> 0;
-        bots.set(k, new Bot({ k, world, config, seed, level: climb ? climb.level : LEVEL }));
-    }
+    menuBotSeats = { ks, difficulty };
+    players.forEach((_, k) => seatPlayerBot(k));
+    appliedCheatBots = players.map((_, k) => cheats.botDifficulty(k));
+}
+
+/** Rehace el bot de cada lugar cuyo truco de bot cambió desde el último frame. */
+function applyCheatBots() {
+    players.forEach((_, k) => {
+        const difficulty = cheats.botDifficulty(k);
+        if (difficulty === appliedCheatBots[k]) return;
+        appliedCheatBots[k] = difficulty;
+        seatPlayerBot(k);
+    });
 }
 
 const particleSystem = createParticleSystem(world, SHOT_SYSTEM);
@@ -361,7 +395,7 @@ const thermal = new Thermal(particleSystem, store, water, immersion, { evaporati
 const viscosity = new Viscosity(particleSystem, store, thermal);
 const buoyancy = new Buoyancy(water, MATERIALS, { splash: { store, seed: Number.isFinite(botSeed) ? botSeed : null } });
 buoyancy.register(players);
-const debug = new Debug();
+const debug = new Debug({ cheats });
 const overlayOptions = { parent: scene.overlayLayer, pixelsPerMeter: PIXELS_PER_METER };
 const pickupView = new PickupView({ parent: scene.pickupLayer, pixelsPerMeter: PIXELS_PER_METER });
 const FLUID_NAMES = Object.fromEntries(Object.entries(FLUID).map(([name, id]) => [id, name]));
@@ -991,6 +1025,8 @@ function simular(frameDt, enTitulo, realFrameDt) {
 
     players.forEach((player, k) => {
         const state = controls[k];
+        player.invulnerable = cheats.godMode(k);
+        if (cheats.infiniteLiquid) refillTanks(player);
         player.guard(state.block);
         actualizarMira(player, state, k, now);
 
@@ -1202,6 +1238,7 @@ function loop(nowMs) {
     uiNow = nowMs / 1000;
     const enTitulo = match.state === "title";
     if (enTitulo && bots.size) quitarBots();
+    applyCheatBots();
     const botGame = { players, match, flood, water, pickups: pickups.points, climbing: climb !== null, offsetY: climb ? climb.offsetY : 0 };
     if (match.state !== "paused") bots.forEach((bot, k) => input.setVirtualPad(k, bot.update(botGame, simTime)));
     inputs = input.poll();
@@ -1334,7 +1371,7 @@ function loop(nowMs) {
     for (const event of hud.events) if (!(cuentaMuda && event === "count")) audio.playUi(event, uiNow);
     hud.events.length = 0;
     cuentaMuda = false;
-    debugPanel.update(debug.panelLines());
+    debugPanel.update(debug.panelView(), uiDevice);
     debug.mark("dibujo");
     scene.renderLightMap(lightScreenOrigin, lightSet);
     bench?.gpuTimer.begin();

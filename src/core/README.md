@@ -171,6 +171,14 @@ Antes de escribir una cuenta, buscala acá. El detalle está en el docstring de 
 |---|---|
 | `DEBUG` | Valores del monitor de física: promedio, topes de flechas y columnas, nombres de materiales. |
 | `FLUID_MODES` | Modos de dibujo de los fluidos del menú de debug. |
-| `DEBUG_ROWS` | Filas del menú de debug (estadísticas, fluidos y las capas de vectores y de terreno). |
+| `DEBUG_ROWS` | Filas de la sección de vista del menú de debug (estadísticas, fluidos y las capas de vectores y de terreno). |
+| `MENU_ROWS` | Todas las filas del menú de debug en orden: los trucos y la vista. |
 | `relativeError` | Error relativo entre un valor medido y uno de referencia. |
-| `Debug` | Estado y textos del menú y de las estadísticas del monitor de física. |
+| `Debug` | Estado del menú, datos del panel y estadísticas del monitor de física. |
+
+### optionRows.js
+
+| Nombre | Qué hace |
+|---|---|
+| `ROW_KIND` | Tipos de fila de un menú como datos: interruptor o selector (lo usan el menú de debug y `src/cheats/cheats.js`). |
+| `stepOption` | Id de la opción que sigue a otra en un selector, con o sin vuelta en los extremos. |

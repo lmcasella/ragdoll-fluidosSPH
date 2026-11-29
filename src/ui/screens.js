@@ -1,5 +1,6 @@
 import { HELP } from "./menu.js";
-import { ICONS, WEAPON_ICONS, icon, padGlyph, keyGlyph, hint, make, html, flag, restart, custom } from "./uikit.js";
+import { KEYBOARD_DEVICE } from "../input/Input.js";
+import { mountIcons, WEAPON_ICONS, icon, padGlyph, keyGlyph, hint, make, html, flag, restart, custom } from "./uikit.js";
 
 /**
  * Menú principal, pantalla de controles y asignación de controles en HTML y CSS (#216, docs/design/18-interfaz.md
@@ -47,9 +48,9 @@ const HINTS = {
 const hintsHtml = (pairs, device) =>
     pairs
         .map((pair) => {
-            const names = device === "keyboard" ? pair.kb : pair.pad;
+            const names = device === KEYBOARD_DEVICE ? pair.kb : pair.pad;
             if (!names) return "";
-            return hint(names.map((n) => (device === "keyboard" ? keyGlyph(n) : padGlyph(n))), pair.icon);
+            return hint(names.map((n) => (device === KEYBOARD_DEVICE ? keyGlyph(n) : padGlyph(n))), pair.icon);
         })
         .join("");
 
@@ -108,7 +109,7 @@ export class Screens {
         this.doc = doc;
         this.root = make(doc, "div", "ui screens off", container);
         this.stage = make(doc, "div", "stage", this.root);
-        make(doc, "div", "", this.stage).innerHTML = ICONS;
+        mountIcons(doc, container);
         this.menu = this.buildMenu();
         this.help = this.buildHelp();
         this.assign = this.buildAssign();
@@ -284,7 +285,7 @@ export class Screens {
             flag(token.el, "p1", d.joined && d.column === 0);
             flag(token.el, "p2", d.joined && d.column === 2);
             flag(token.left, "dim", d.column === 0);
-            flag(token.right, "dim", d.column === 2 || (d.kind === "keyboard" && d.column === 1));
+            flag(token.right, "dim", d.column === 2 || (d.kind === KEYBOARD_DEVICE && d.column === 1));
             flag(token.invite, "off", d.joined);
         });
         for (const [id, token] of a.tokens) {
@@ -306,7 +307,7 @@ export class Screens {
         const el = make(doc, "div", `tok ${d.kind}`, this.assign.grid);
         const left = make(doc, "span", "tarrow l", el);
         const body = make(doc, "span", "tbody", el);
-        body.innerHTML = d.kind === "keyboard" ? icon("kb") : `${icon("pad")}<b>${d.number}</b>`;
+        body.innerHTML = d.kind === KEYBOARD_DEVICE ? icon("kb") : `${icon("pad")}<b>${d.number}</b>`;
         const right = make(doc, "span", "tarrow r", el);
         const invite = make(doc, "span", "invite", el);
         invite.innerHTML = padGlyph("A") + icon("plus");

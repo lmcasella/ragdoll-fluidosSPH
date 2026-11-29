@@ -212,6 +212,13 @@ Aparece solo mientras el jugador mantiene LB (controles en `10-controles.md` §1
 - Insignia J1/J2 arriba a la izquierda de la caja. Con el stick al centro: anillo punteado y ✕ de cancelar.
 - Las animaciones de abrir y de elegir (spec §5) quedan para después.
 
+### 3.12 Panel de debug
+Se abre y se cierra con un solo botón (F3 o L3 + R3) en cualquier modo y mapa, y el juego queda en pausa con el panel abierto. Es una columna de filas con el kit de los menús (chapa, radio 4, foco amarillo), arriba a la izquierda debajo del panel de J1, con la esquina inferior derecha cortada. Diseño completo en `docs/design/mockups/settings-wheel-debug-spec.md` §6.
+- **Trucos**, siempre presentes y sin parámetro de URL: Modo dios de J1 y de J2 (el jugador no recibe daño ni muere por ninguna causa), Líquido infinito (los tanques de los dos jugadores no se vacían) y Bot de J1 y de J2 (— · Fácil · Normal · Difícil · Muñeco, con los puntos y el maniquí del menú).
+- El Bot de un truco toma el control de ese lugar aunque tenga dispositivo; con "—" el lugar vuelve a su dispositivo o a lo que eligió el menú.
+- **Vista**: Estadísticas, Fluidos, Velocidades, Fuerzas, Columnas, Bots y Terreno; las estadísticas, si están encendidas, van debajo de las filas.
+- Navegación: ↑ ↓ cambian de fila, ◀ ▶ o A cambian el valor (el selector de bot se queda en sus extremos y atenúa la flecha), B o el mismo botón cierran. Abajo, una barra de ayuda con los glifos del dispositivo en uso.
+
 ## 4. Sonidos de interfaz
 
 Archivos en `audio/ui/` (los `menu_*.wav` no se usan). Un solo sonido de interfaz a la vez: uno nuevo corta al anterior. La navegación con repetición suena como mucho una vez cada 70 ms. Volumen de interfaz −6 dB respecto de los golpes.
