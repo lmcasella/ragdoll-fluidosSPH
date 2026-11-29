@@ -1,7 +1,7 @@
 /**
  * Calidad de dibujo de PIXI. `filterAntialias`: los filtros de PIXI v8 vienen con `antialias: "off"` y lo dibujado adentro pierde el
- * suavizado de bordes del canvas (los bordes titilan al moverse la cámara); "inherit" usa el del renderer. `filterResolution` es la resolución de los filtros de materiales, robots, líquidos y agua del
- * nivel, como fracción de la del canvas: con menos de 1 cada filtro rellena menos píxeles y la GPU integrada tarda menos
+ * suavizado de bordes del canvas (los bordes titilan al moverse la cámara); "inherit" usa el del renderer. `filterResolution` es la resolución de los filtros de materiales, robots y líquidos que no
+ * leen el fondo (el agua con refracción queda siempre completa, `filterResolutionFor`), como fracción de la del canvas: con menos de 1 cada filtro rellena menos píxeles y la GPU integrada tarda menos
  * (el costo de los filtros es de relleno), pero PIXI estira el resultado y se ve pixelado: por eso arranca en 1 y bajarla es una opción de calidad (#365). Es el valor con que se crean los filtros nuevos y el que `setFilterResolution` cambia, para que pueda configurarse desde un solo punto.
  */
 export const RENDER_QUALITY = { filterResolution: 1, filterAntialias: "inherit" };
@@ -16,12 +16,23 @@ export const FILTER_RESOLUTIONS = { full: 1, reduced: 0.75 };
 const resolutionFilters = new Set();
 
 /**
- * Registra un filtro para que `setFilterResolution` le cambie la resolución, y lo devuelve.
- * @param {PIXI.Filter} filter creado con `RENDER_QUALITY.filterResolution`
+ * Resolución con que se crea un filtro. Los que leen el fondo (`blendRequired`, la refracción del agua) van siempre a resolución
+ * completa: PIXI copia el fondo a la resolución del canvas y, con el filtro más chico, el fondo leído queda corrido.
+ * @param {boolean} readsBackground verdadero si el filtro pide el fondo con `blendRequired`
+ * @returns {number} fracción de la resolución del canvas
+ */
+export function filterResolutionFor(readsBackground) {
+    return readsBackground ? FILTER_RESOLUTIONS.full : RENDER_QUALITY.filterResolution;
+}
+
+/**
+ * Registra un filtro para que `setFilterResolution` le cambie la resolución, y lo devuelve. Los que leen el fondo no se
+ * registran: quedan a resolución completa (`filterResolutionFor`).
+ * @param {PIXI.Filter} filter creado con `filterResolutionFor(filter.blendRequired)`
  * @returns {PIXI.Filter}
  */
 export function trackResolutionFilter(filter) {
-    resolutionFilters.add(filter);
+    if (!filter.blendRequired) resolutionFilters.add(filter);
     return filter;
 }
 

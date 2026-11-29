@@ -3,7 +3,7 @@ import { LIQUID_UNIFORM_GROUP } from "./liquidFilter.js";
 import { LIGHT_FUNCTIONS, LIGHT_MAP_FUNCTIONS, LIGHT_SPECULAR_FUNCTIONS, applyLights, createPointLightUniforms } from "./lighting.js";
 import { createLightMapUniforms, lightMapSource } from "./lightMap.js";
 import { FILTER_VERTEX } from "./thresholdFilter.js";
-import { RENDER_QUALITY, trackResolutionFilter } from "./renderQuality.js";
+import { RENDER_QUALITY, filterResolutionFor, trackResolutionFilter } from "./renderQuality.js";
 
 /**
  * Filtro del agua del nivel (`docs/design/07-sph.md` §7.4, "Aspecto por material"): `WaterView` pinta los tramos mojados con
@@ -243,7 +243,7 @@ export function createWaterFilter({ look, color, acidColor, lineColor, lineWidth
     return trackResolutionFilter(new PIXI.Filter({
         glProgram: PIXI.GlProgram.from({ vertex: FILTER_VERTEX, fragment: WATER_FRAGMENT, name: "water-filter" }),
         blendRequired: true,
-        resolution: RENDER_QUALITY.filterResolution,
+        resolution: filterResolutionFor(true),
         antialias: RENDER_QUALITY.filterAntialias,
         resources: {
             uHeights: heights,
